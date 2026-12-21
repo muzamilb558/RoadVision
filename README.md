@@ -24,9 +24,16 @@ RoadVision/
 ├── docs/
 │   ├── PHASE_1_MODEL_EVALUATION.md
 │   ├── PHASE_2_BACKEND.md
-│   └── PHASE_3_FRONTEND.md
+│   ├── PHASE_3_FRONTEND.md
+│   ├── PHASE_4_VALIDATION.md
+│   └── PRESENTATION_CONTENT.md
+├── demo/
+│   ├── sample_images/          # Curated real demo images (3 primary + 3 bonus)
+│   ├── reference_outputs/      # Genuine FastAPI-generated backup JPEGs
+│   ├── DEMO_GUIDE.md           # 10-step, 3-minute live demo script
+│   └── TROUBLESHOOTING.md      # Offline Wi-Fi, port conflicts & backup plan
 └── outputs/
-    ├── model_tests/original/   # 7 real Phase 1 road-photo test fixtures
+    ├── model_tests/original/   # 8 real road-photo test fixtures
     └── inference/              # Generated annotated images (gitignored)
 ```
 

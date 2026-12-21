@@ -81,7 +81,7 @@ export function DamageCategoryChart({ records }: { records: InspectionRecord[] }
             tickLine={false}
           />
           <Tooltip content={<DarkTooltip />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-          <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={52}>
+          <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={52} isAnimationActive={false}>
             {data.map((entry) => (
               <Cell key={entry.code} fill={entry.color} />
             ))}
@@ -125,6 +125,7 @@ export function SeverityDistributionChart({ records }: { records: InspectionReco
               paddingAngle={3}
               stroke="rgba(23,23,23,0.9)"
               strokeWidth={2}
+              isAnimationActive={false}
             >
               {data.map((entry) => (
                 <Cell key={entry.name} fill={entry.color} />
