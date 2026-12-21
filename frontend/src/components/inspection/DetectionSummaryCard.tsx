@@ -111,18 +111,16 @@ export function DetectionSummaryCard({ record }: DetectionSummaryCardProps) {
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Detected Categories
             </p>
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               {Array.from(counts.entries()).map(([code, info]) => (
                 <div
                   key={code}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 px-3.5 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/50 px-3.5 py-2.5"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-semibold text-primary">{code}</span>
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {info.name}
-                      </span>
+                      <span className="text-sm font-medium text-foreground">{info.name}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {info.count} {info.count === 1 ? "detection" : "detections"} · top conf{" "}

@@ -1,7 +1,8 @@
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AiScanIcon,
+  AlertCircleIcon,
   Cancel01Icon,
   CloudUploadIcon,
   FolderOpenIcon,
@@ -56,6 +57,11 @@ export function ImageDropzone({
 }: ImageDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+
+  useEffect(() => {
+    setPreviewError(false);
+  }, [selected?.previewUrl]);
 
   const handleCandidate = (file: File | undefined) => {
     if (!file) return;
@@ -129,11 +135,19 @@ export function ImageDropzone({
       ) : (
         <div className="flex flex-col gap-4 rounded-xl border border-border bg-background/50 p-4 lg:flex-row lg:items-center">
           <div className="relative h-44 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary/40 lg:h-36 lg:w-56">
-            <img
-              src={selected.previewUrl}
-              alt={`Selected road photo ${selected.file.name}`}
-              className="h-full w-full object-cover"
-            />
+            {previewError ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-xs text-muted-foreground">
+                <HugeiconsIcon icon={AlertCircleIcon} size={20} className="text-warning" />
+                <span>Preview unavailable</span>
+              </div>
+            ) : (
+              <img
+                src={selected.previewUrl}
+                alt={`Selected road photo ${selected.file.name}`}
+                onError={() => setPreviewError(true)}
+                className="h-full w-full object-cover"
+              />
+            )}
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -151,7 +165,9 @@ export function ImageDropzone({
                     <strong className="font-mono text-foreground">
                       {selected.naturalWidth && selected.naturalHeight
                         ? `${selected.naturalWidth} × ${selected.naturalHeight} px`
-                        : "Reading…"}
+                        : previewError
+                          ? "Unreadable"
+                          : "Reading…"}
                     </strong>
                   </span>
                   <span>

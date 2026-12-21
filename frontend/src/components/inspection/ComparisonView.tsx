@@ -2,8 +2,8 @@ import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon,
+  ArrowExpand01Icon,
   Cancel01Icon,
-  Maximize01Icon,
 } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export function ComparisonView({
               onClick={() => setLightbox({ src: originalUrl, label: `Original — ${imageName}` })}
               aria-label="Expand original image"
             >
-              <HugeiconsIcon icon={Maximize01Icon} size={16} />
+              <HugeiconsIcon icon={ArrowExpand01Icon} size={16} />
             </Button>
           </CardHeader>
           <CardContent>
@@ -84,7 +84,7 @@ export function ComparisonView({
                 }
                 aria-label="Expand annotated image"
               >
-                <HugeiconsIcon icon={Maximize01Icon} size={16} />
+                <HugeiconsIcon icon={ArrowExpand01Icon} size={16} />
               </Button>
             ) : null}
           </CardHeader>
