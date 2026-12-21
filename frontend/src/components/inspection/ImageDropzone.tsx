@@ -1,0 +1,217 @@
+import { useRef, useState, type DragEvent } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  AiScanIcon,
+  Cancel01Icon,
+  CloudUploadIcon,
+  FolderOpenIcon,
+  Image01Icon,
+  Loading03Icon,
+} from "@hugeicons/core-free-icons";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { formatBytes } from "@/utils/formatting";
+
+const ACCEPTED_EXTENSIONS = [".jpg", ".jpeg", ".png"];
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+
+export interface SelectedImageMeta {
+  file: File;
+  previewUrl: string;
+  naturalWidth: number | null;
+  naturalHeight: number | null;
+}
+
+interface ImageDropzoneProps {
+  selected: SelectedImageMeta | null;
+  isAnalyzing: boolean;
+  onSelectFile: (file: File) => void;
+  onClear: () => void;
+  onAnalyze: () => void;
+  onValidationError: (message: string) => void;
+}
+
+export function validateClientImageFile(file: File): string | null {
+  const lower = file.name.toLowerCase();
+  const hasAllowedExt = ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+  if (!hasAllowedExt) {
+    return "Unsupported file type. Please choose a JPG, JPEG, or PNG image.";
+  }
+  if (file.size === 0) {
+    return "The selected file is empty. Please choose a valid road photograph.";
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return "File exceeds the 15 MB upload limit. Please select a smaller image.";
+  }
+  return null;
+}
+
+export function ImageDropzone({
+  selected,
+  isAnalyzing,
+  onSelectFile,
+  onClear,
+  onAnalyze,
+  onValidationError,
+}: ImageDropzoneProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleCandidate = (file: File | undefined) => {
+    if (!file) return;
+    const error = validateClientImageFile(file);
+    if (error) {
+      onValidationError(error);
+      return;
+    }
+    onSelectFile(file);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+    if (isAnalyzing) return;
+    handleCandidate(event.dataTransfer.files?.[0]);
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+        className="sr-only"
+        aria-label="Choose road image file"
+        onChange={(event) => {
+          handleCandidate(event.target.files?.[0]);
+          // Reset input value so the same file can be re-selected after clearing.
+          event.target.value = "";
+        }}
+      />
+
+      {!selected ? (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!isAnalyzing) setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          className={cn(
+            "rv-dot-surface flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors",
+            isDragging
+              ? "border-primary bg-primary/8"
+              : "border-border hover:border-primary/50 hover:bg-secondary/20",
+          )}
+        >
+          <div className="mb-3 flex size-13 items-center justify-center rounded-xl bg-primary/14 text-primary">
+            <HugeiconsIcon icon={CloudUploadIcon} size={26} />
+          </div>
+          <p className="text-sm font-semibold text-foreground">
+            Drag &amp; drop a road photograph here
+          </p>
+          <p className="mt-1 max-w-md text-xs text-muted-foreground">
+            Accepts JPG, JPEG, or PNG images up to 15 MB. Forward-facing street or dashcam views
+            yield the strongest detection accuracy.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => inputRef.current?.click()}
+            >
+              <HugeiconsIcon icon={FolderOpenIcon} size={17} />
+              Browse Image
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-background/50 p-4 lg:flex-row lg:items-center">
+          <div className="relative h-44 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary/40 lg:h-36 lg:w-56">
+            <img
+              src={selected.previewUrl}
+              alt={`Selected road photo ${selected.file.name}`}
+              className="h-full w-full object-cover"
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <HugeiconsIcon icon={Image01Icon} size={16} className="shrink-0 text-primary" />
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {selected.file.name}
+                  </p>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span>
+                    Dimensions:{" "}
+                    <strong className="font-mono text-foreground">
+                      {selected.naturalWidth && selected.naturalHeight
+                        ? `${selected.naturalWidth} × ${selected.naturalHeight} px`
+                        : "Reading…"}
+                    </strong>
+                  </span>
+                  <span>
+                    File size:{" "}
+                    <strong className="font-mono text-foreground">
+                      {formatBytes(selected.file.size)}
+                    </strong>
+                  </span>
+                  <span>
+                    Type:{" "}
+                    <strong className="font-mono text-foreground">
+                      {selected.file.type || selected.file.name.split(".").pop()?.toUpperCase()}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={isAnalyzing}
+                onClick={onClear}
+                aria-label="Remove selected image"
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={17} />
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Button
+                type="button"
+                size="lg"
+                disabled={isAnalyzing}
+                onClick={onAnalyze}
+              >
+                {isAnalyzing ? (
+                  <>
+                    <HugeiconsIcon icon={Loading03Icon} size={18} className="animate-spin" />
+                    Analyzing with YOLOv12s…
+                  </>
+                ) : (
+                  <>
+                    <HugeiconsIcon icon={AiScanIcon} size={18} />
+                    Analyze Road
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isAnalyzing}
+                onClick={() => inputRef.current?.click()}
+              >
+                Choose Another Image
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
