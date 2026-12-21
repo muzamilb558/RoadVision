@@ -1,0 +1,48 @@
+# Virtual environments & dependencies
+.venv/
+venv/
+env/
+node_modules/
+frontend/dist/
+dist/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Model weights & checkpoints
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+backend/model_verification/weights/
+models/
+weights/
+
+# Secrets & environment variables
+.env
+.env.local
+.env.*
+!.env.example
+*credentials*.json
+*secret*
+
+# Generated outputs & temporary files
+outputs/model_tests/annotated/**/*.jpg
+outputs/model_tests/annotated/**/*.png
+outputs/model_tests/annotated/**/*.json
+outputs/model_tests/annotated/*.jpg
+outputs/model_tests/annotated/*.png
+outputs/model_tests/annotated/*.json
+outputs/inference/*.jpg
+outputs/inference/*.jpeg
+outputs/inference/*.png
+*.log
+*.tmp
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

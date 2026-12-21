@@ -1,0 +1,21 @@
+# RoadVision Backend Requirements (Phase 2)
+#
+# Preserve the existing verified Phase 1 GPU environment in `.venv`:
+#   Python 3.11.18, torch==2.11.0+cu128, torchvision==0.26.0+cu128,
+#   ultralytics==8.4.251, numpy==2.4.6, opencv-python==5.1.0.95, pillow==13.0.0
+#
+# Install ONLY backend API dependencies on top of the existing `.venv`:
+#   uv pip install --python .venv\Scripts\python.exe --no-upgrade -r backend/requirements.txt
+#
+# For a completely fresh machine, install the Phase 1 AI runtime first
+# (see `backend/model_verification/requirements-test.txt` and `docs/PHASE_2_BACKEND.md`).
+
+# FastAPI web stack (pinned to versions verified in Phase 2)
+fastapi==0.168.4
+uvicorn==0.58.0
+python-multipart==0.0.37
+pydantic==2.14.4
+
+# Automated testing
+pytest==9.2.0
+httpx==0.29.0

@@ -1,0 +1,28 @@
+# RoadVision — Phase 1 Model Verification Dependencies
+# Tested on Windows 11 (NT 10.0.26300) with Python 3.11.18 and NVIDIA GeForce RTX 3050 Laptop GPU (4 GB VRAM).
+#
+# Recommended installation (CUDA 12.8 PyTorch wheels via uv or pip):
+#   uv pip install --index-url https://download.pytorch.org/whl/cu128 torch==2.11.0+cu128 torchvision==0.26.0+cu128
+#   uv pip install -r backend/model_verification/requirements-test.txt
+#
+# For CPU-only machines, install torch and torchvision from the default PyPI index instead.
+
+# Core deep learning & YOLO runtime (native YOLOv12 support verified in ultralytics 8.4.251;
+# no custom sunsmarterjie/yolov12 git fork required for inference)
+torch>=2.0.0
+torchvision>=0.15.0
+ultralytics==8.4.251
+ultralytics-thop==2.2.6
+
+# Model download & image/data utilities
+huggingface-hub==2.8.0
+pillow>=9.0.0
+opencv-python>=4.6.0
+numpy>=1.23.0
+pyyaml>=5.3.1
+scipy>=1.4.1
+matplotlib>=3.3.0
+tqdm>=4.64.0
+psutil>=5.9.0
+pandas>=1.1.4
+seaborn>=0.11.0
