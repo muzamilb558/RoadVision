@@ -1,4 +1,10 @@
-import type { ErrorResponse, HealthResponse, PredictionResponse } from "@/types/api";
+import type {
+  CloudPredictionResponse,
+  CloudStatusResponse,
+  ErrorResponse,
+  HealthResponse,
+  PredictionResponse,
+} from "@/types/api";
 
 const RAW_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || "http://127.0.0.1:8000";
@@ -104,4 +110,66 @@ export async function predictRoadDamage(
   }
 
   return (await response.json()) as PredictionResponse;
+}
+
+/* ---------- Phase 5B: Isolated Experimental Cloud API Helpers ---------- */
+
+export async function checkCloudStatus(signal?: AbortSignal): Promise<CloudStatusResponse> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/experiments/close-up-pothole-scan/status`, {
+      method: "GET",
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw new ApiError(
+      `Cannot reach the RoadVision backend at ${API_BASE_URL} to check cloud configuration status.`,
+      0,
+    );
+  }
+
+  if (!response.ok) {
+    throw new ApiError(await parseErrorDetail(response), response.status);
+  }
+
+  return (await response.json()) as CloudStatusResponse;
+}
+
+export async function runCloudCloseUpScan(
+  file: File,
+  options: Pick<PredictOptions, "conf" | "iou" | "signal"> = {},
+): Promise<CloudPredictionResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const params = new URLSearchParams();
+  if (typeof options.conf === "number") params.set("conf", String(options.conf));
+  if (typeof options.iou === "number") params.set("iou", String(options.iou));
+  const query = params.toString() ? `?${params.toString()}` : "";
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/experiments/close-up-pothole-scan${query}`, {
+      method: "POST",
+      body: formData,
+      signal: options.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw new ApiError(
+      `Network error communicating with ${API_BASE_URL}/api/experiments/close-up-pothole-scan.`,
+      0,
+    );
+  }
+
+  if (!response.ok) {
+    throw new ApiError(await parseErrorDetail(response), response.status);
+  }
+
+  return (await response.json()) as CloudPredictionResponse;
 }

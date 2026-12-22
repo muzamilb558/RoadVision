@@ -16,6 +16,8 @@ interface ComparisonViewProps {
   originalUrl: string;
   annotatedUrl: string;
   totalDetections: number;
+  annotatedDescription?: string;
+  annotatedAlt?: string;
 }
 
 export function ComparisonView({
@@ -25,6 +27,8 @@ export function ComparisonView({
   originalUrl,
   annotatedUrl,
   totalDetections,
+  annotatedDescription = "Rendered directly from YOLOv12s predictions",
+  annotatedAlt,
 }: ComparisonViewProps) {
   const [annotatedError, setAnnotatedError] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; label: string } | null>(null);
@@ -71,7 +75,7 @@ export function ComparisonView({
                 </Badge>
               </CardTitle>
               <CardDescription className="truncate text-xs">
-                Rendered directly from YOLOv12s predictions
+                {annotatedDescription}
               </CardDescription>
             </div>
             {!annotatedError ? (
@@ -98,7 +102,7 @@ export function ComparisonView({
               ) : (
                 <img
                   src={annotatedUrl}
-                  alt={`Annotated YOLOv12s detection output for ${imageName}`}
+                  alt={annotatedAlt ?? `Annotated YOLOv12s detection output for ${imageName}`}
                   onError={() => setAnnotatedError(true)}
                   className="h-full w-full object-contain"
                 />

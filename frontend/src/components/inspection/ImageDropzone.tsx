@@ -30,6 +30,11 @@ interface ImageDropzoneProps {
   onClear: () => void;
   onAnalyze: () => void;
   onValidationError: (message: string) => void;
+  dropzoneHint?: string;
+  analyzeLabel?: string;
+  analyzingLabel?: string;
+  isCloudMode?: boolean;
+  analyzeDisabled?: boolean;
 }
 
 export function validateClientImageFile(file: File): string | null {
@@ -54,6 +59,11 @@ export function ImageDropzone({
   onClear,
   onAnalyze,
   onValidationError,
+  dropzoneHint = "Accepts JPG, JPEG, or PNG images up to 15 MB. Forward-facing street or dashcam views yield the strongest detection accuracy.",
+  analyzeLabel = "Analyze Road",
+  analyzingLabel = "Analyzing with YOLOv12s…",
+  isCloudMode = false,
+  analyzeDisabled = false,
 }: ImageDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -117,10 +127,7 @@ export function ImageDropzone({
           <p className="text-sm font-semibold text-foreground">
             Drag &amp; drop a road photograph here
           </p>
-          <p className="mt-1 max-w-md text-xs text-muted-foreground">
-            Accepts JPG, JPEG, or PNG images up to 15 MB. Forward-facing street or dashcam views
-            yield the strongest detection accuracy.
-          </p>
+          <p className="mt-1 max-w-md text-xs text-muted-foreground">{dropzoneHint}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <Button
               type="button"
@@ -201,18 +208,18 @@ export function ImageDropzone({
               <Button
                 type="button"
                 size="lg"
-                disabled={isAnalyzing}
+                disabled={isAnalyzing || analyzeDisabled}
                 onClick={onAnalyze}
               >
                 {isAnalyzing ? (
                   <>
                     <HugeiconsIcon icon={Loading03Icon} size={18} className="animate-spin" />
-                    Analyzing with YOLOv12s…
+                    {analyzingLabel}
                   </>
                 ) : (
                   <>
-                    <HugeiconsIcon icon={AiScanIcon} size={18} />
-                    Analyze Road
+                    <HugeiconsIcon icon={isCloudMode ? CloudUploadIcon : AiScanIcon} size={18} />
+                    {analyzeLabel}
                   </>
                 )}
               </Button>

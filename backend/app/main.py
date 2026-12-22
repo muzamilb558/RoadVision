@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .detector import detect_road_damage
+from .experimental_routes import router as experimental_router
 from .model_loader import ModelNotReadyError, model_manager
 from .preprocessing import ImageValidationError, validate_and_decode_image
 from .schemas import ErrorResponse, HealthResponse, PredictionResponse
@@ -59,6 +60,9 @@ app.mount(
     StaticFiles(directory=str(settings.output_dir)),
     name="outputs",
 )
+
+# Optional, isolated experimental cloud-inspection routes (Phase 5B).
+app.include_router(experimental_router)
 
 
 @app.exception_handler(Exception)

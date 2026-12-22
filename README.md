@@ -4,7 +4,7 @@
 
 RoadVision is a full-stack college mini-project that runs a local pretrained **YOLOv12s (RDD2022)** detector via **FastAPI** (CUDA GPU with CPU fallback) and presents live inspection workflows, severity prioritization, session analytics, and CSV reports in a **React + Vite + TypeScript + Tailwind CSS + Recharts + Hugeicons** web interface.
 
-No external AI API keys (Roboflow, Hugging Face tokens, or paid endpoints) are required.
+The default **Standard Road Inspection** mode runs 100% offline with zero API keys required. As of Phase 5B, an optional, explicitly opt-in **Experimental Close-Up Pothole Scan** mode (`road-damage-det-us3xf/1`, YOLOv8n via Roboflow Serverless Cloud) is also available behind a server-side `ROBOFLOW_API_KEY` and an explicit upload-consent dialog. See [DUAL_MODEL_ARCHITECTURE.md](docs/DUAL_MODEL_ARCHITECTURE.md) for details.
 
 ---
 
@@ -13,9 +13,10 @@ No external AI API keys (Roboflow, Hugging Face tokens, or paid endpoints) are r
 ```text
 RoadVision/
 ├── backend/
-│   ├── app/                    # Modular FastAPI backend & severity engine
-│   ├── tests/                  # 29 automated unit & real-inference API tests
+│   ├── app/                    # FastAPI backend, severity engine & optional cloud provider
+│   ├── tests/                  # 48 automated tests (29 local/severity + 19 mocked cloud)
 │   ├── model_verification/     # Phase 1 verification scripts (weights gitignored)
+│   ├── model_experiments/      # Phase 5A isolated Roboflow benchmark scripts
 │   └── requirements.txt        # Backend API & test packages
 ├── frontend/
 │   ├── src/                    # React + Vite + TS app (Hugeicons only)
@@ -26,7 +27,9 @@ RoadVision/
 │   ├── PHASE_2_BACKEND.md
 │   ├── PHASE_3_FRONTEND.md
 │   ├── PHASE_4_VALIDATION.md
-│   └── PRESENTATION_CONTENT.md
+│   ├── PRESENTATION_CONTENT.md
+│   ├── ROAD_DAMAGE_DET_BENCHMARK.md
+│   └── DUAL_MODEL_ARCHITECTURE.md
 ├── demo/
 │   ├── sample_images/          # Curated real demo images (3 primary + 3 bonus)
 │   ├── reference_outputs/      # Genuine FastAPI-generated backup JPEGs
@@ -60,8 +63,15 @@ From the project root (`c:\Users\muzam\Desktop\RoadVision`):
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --app-dir backend
 ```
 
-- Health check: http://127.0.0.1:8000/api/health
-- Interactive Swagger docs: http://127.0.0.1:8000/docs
+- **Health check (local):** http://127.0.0.1:8000/api/health
+- **Cloud config status (non-secret):** http://127.0.0.1:8000/api/experiments/close-up-pothole-scan/status
+- **Interactive Swagger docs:** http://127.0.0.1:8000/docs
+
+### Optional: Enable Experimental Cloud Mode (Mode B)
+
+1. Copy `.env.example` to `.env` at the project root (`.env` is gitignored).
+2. Set `ROBOFLOW_API_KEY=<your_private_key>` in `.env` only — **never** in `.env.example`, frontend code, or Git commits. *(If you previously used an older key in `.env.example`, revoke and rotate it in Roboflow Settings first.)*
+3. Restart the backend. Mode B remains strictly opt-in, shows an explicit external-upload consent dialog before every upload, never merges predictions with local YOLOv12s, and never applies production severity scores.
 
 ### 2. Start the React Frontend (`http://localhost:5173`)
 
