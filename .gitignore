@@ -1,5 +1,6 @@
 # Virtual environments & dependencies
 .venv/
+.venv-roboflow/
 venv/
 env/
 node_modules/
@@ -38,6 +39,11 @@ outputs/model_tests/annotated/*.json
 outputs/inference/*.jpg
 outputs/inference/*.jpeg
 outputs/inference/*.png
+outputs/model_experiments/road_damage_det/raw/*.json
+outputs/model_experiments/road_damage_det/annotated/*.jpg
+outputs/model_experiments/road_damage_det/annotated/*.png
+outputs/model_experiments/road_damage_det/comparisons/*.jpg
+outputs/model_experiments/road_damage_det/comparisons/*.png
 *.log
 *.tmp
 

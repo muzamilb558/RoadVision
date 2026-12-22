@@ -1,0 +1,9 @@
+# Isolated Phase 5A Roboflow Cloud Experiment Dependencies
+# Install into a SEPARATE virtual environment (.venv-roboflow) so the main .venv
+# (PyTorch 2.11.0+cu128, Ultralytics 8.4.251, NumPy 2.4.6, OpenCV 5.1.0.95) is NOT downgraded:
+#
+#   uv venv --python 3.11 .venv-roboflow
+#   uv pip install --python .venv-roboflow\Scripts\python.exe -r backend\model_experiments\road_damage_det\requirements-experiment.txt
+#
+inference-sdk>=1.11.0
+python-dotenv>=1.0.0
