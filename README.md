@@ -2,9 +2,9 @@
 
 **AI-Powered Road Damage Detection & Severity Prioritization**
 
-RoadVision is a full-stack college mini-project that runs a local pretrained **YOLOv12s (RDD2022)** detector via **FastAPI** (CUDA GPU with CPU fallback) and presents live inspection workflows, severity prioritization, session analytics, and CSV reports in a **React + Vite + TypeScript + Tailwind CSS + Recharts + Hugeicons** web interface.
+RoadVision is a full-stack college mini-project that runs a local pretrained **YOLOv12s (RDD2022)** detector via **FastAPI** (CUDA GPU with CPU fallback), supports an optional opt-in **Experimental Close-Up Pothole Scan** (`road-damage-det-us3xf/1`, YOLOv8n via Roboflow Serverless Cloud), and persists **both** inspection modes in a local **SQLite** database powering **Overview, Road Inspection, Detection Results, Severity Prioritization, Reports (`/inspections/:id`), and Model Information** in a **React + Vite + TypeScript + Tailwind CSS + Recharts + Hugeicons** web interface.
 
-The default **Standard Road Inspection** mode runs 100% offline with zero API keys required. As of Phase 5B, an optional, explicitly opt-in **Experimental Close-Up Pothole Scan** mode (`road-damage-det-us3xf/1`, YOLOv8n via Roboflow Serverless Cloud) is also available behind a server-side `ROBOFLOW_API_KEY` and an explicit upload-consent dialog. See [DUAL_MODEL_ARCHITECTURE.md](docs/DUAL_MODEL_ARCHITECTURE.md) for details.
+See [DUAL_MODEL_ARCHITECTURE.md](docs/DUAL_MODEL_ARCHITECTURE.md) and [PHASE_6B_UNIFIED_INSPECTION_SYSTEM.md](docs/PHASE_6B_UNIFIED_INSPECTION_SYSTEM.md) for architecture, persistence, and privacy details.
 
 ---
 
@@ -13,8 +13,9 @@ The default **Standard Road Inspection** mode runs 100% offline with zero API ke
 ```text
 RoadVision/
 ├── backend/
-│   ├── app/                    # FastAPI backend, severity engine & optional cloud provider
-│   ├── tests/                  # 48 automated tests (29 local/severity + 19 mocked cloud)
+│   ├── app/                    # FastAPI backend, SQLite persistence, severity & optional cloud
+│   ├── data/                   # Persistent roadvision.db & stored images (gitignored)
+│   ├── tests/                  # 55 automated tests (isolated temp SQLite DBs)
 │   ├── model_verification/     # Phase 1 verification scripts (weights gitignored)
 │   ├── model_experiments/      # Phase 5A isolated Roboflow benchmark scripts
 │   └── requirements.txt        # Backend API & test packages
@@ -29,7 +30,8 @@ RoadVision/
 │   ├── PHASE_4_VALIDATION.md
 │   ├── PRESENTATION_CONTENT.md
 │   ├── ROAD_DAMAGE_DET_BENCHMARK.md
-│   └── DUAL_MODEL_ARCHITECTURE.md
+│   ├── DUAL_MODEL_ARCHITECTURE.md
+│   └── PHASE_6B_UNIFIED_INSPECTION_SYSTEM.md
 ├── demo/
 │   ├── sample_images/          # Curated real demo images (3 primary + 3 bonus)
 │   ├── reference_outputs/      # Genuine FastAPI-generated backup JPEGs
@@ -65,6 +67,7 @@ From the project root (`c:\Users\muzam\Desktop\RoadVision`):
 
 - **Health check (local):** http://127.0.0.1:8000/api/health
 - **Cloud config status (non-secret):** http://127.0.0.1:8000/api/experiments/close-up-pothole-scan/status
+- **Unified inspection history & overview:** http://127.0.0.1:8000/api/inspections · http://127.0.0.1:8000/api/overview/summary
 - **Interactive Swagger docs:** http://127.0.0.1:8000/docs
 
 ### Optional: Enable Experimental Cloud Mode (Mode B)

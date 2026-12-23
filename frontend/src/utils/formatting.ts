@@ -21,7 +21,7 @@ export const DAMAGE_CLASSES: ClassMeta[] = [
     severity: "Low",
     weight: 1,
     description: "Crack running parallel to the direction of travel.",
-    chartColor: "#38bdf8",
+    chartColor: "var(--chart-3)",
   },
   {
     code: "D10",
@@ -29,7 +29,7 @@ export const DAMAGE_CLASSES: ClassMeta[] = [
     severity: "Medium",
     weight: 2,
     description: "Crack running across the lane perpendicular to traffic.",
-    chartColor: "#f59e0b",
+    chartColor: "var(--chart-4)",
   },
   {
     code: "D20",
@@ -37,7 +37,7 @@ export const DAMAGE_CLASSES: ClassMeta[] = [
     severity: "High",
     weight: 3,
     description: "Interconnected fatigue cracking resembling alligator scales.",
-    chartColor: "#fb7185",
+    chartColor: "var(--chart-2)",
   },
   {
     code: "D40",
@@ -45,7 +45,7 @@ export const DAMAGE_CLASSES: ClassMeta[] = [
     severity: "High",
     weight: 4,
     description: "Localized surface cavity or depression in the pavement.",
-    chartColor: "#ef4444",
+    chartColor: "var(--chart-1)",
   },
   {
     code: "Repair",
@@ -53,7 +53,7 @@ export const DAMAGE_CLASSES: ClassMeta[] = [
     severity: "Informational",
     weight: 0,
     description: "Previously patched or sealed pavement surface section.",
-    chartColor: "#34d399",
+    chartColor: "var(--chart-5)",
   },
 ];
 

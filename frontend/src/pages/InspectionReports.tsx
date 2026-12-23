@@ -1,26 +1,114 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  CloudIcon,
   Delete02Icon,
   Download04Icon,
   EyeIcon,
   File02Icon,
+  FilterHorizontalIcon,
+  LaptopIcon,
+  Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
 import {
-  downloadSessionReportCsv,
-  downloadSingleInspectionCsv,
-} from "@/utils/csv";
+  fetchInspections,
+  getCombinedCsvExportUrl,
+  getInspectionReportDownloadUrl,
+  resolveAssetUrl,
+} from "@/services/api";
+import type {
+  InspectionListResponse,
+  InspectionMode,
+  InspectionStatus,
+  OverallPriority,
+  UnifiedInspectionSummary,
+} from "@/types/api";
 import { formatTimestamp, getPriorityBadgeVariant } from "@/utils/formatting";
 
 export function InspectionReports() {
-  const navigate = useNavigate();
-  const { records, selectRecord, clearSession } = useInspection();
+  const { historyRevision, removeInspection } = useInspection();
+
+  const [search, setSearch] = useState("");
+  const [modeFilter, setModeFilter] = useState<"" | InspectionMode>("");
+  const [statusFilter, setStatusFilter] = useState<"" | InspectionStatus>("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [page, setPage] = useState(1);
+
+  const [data, setData] = useState<InspectionListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<UnifiedInspectionSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    fetchInspections({
+      page,
+      page_size: 15,
+      inspection_mode: modeFilter,
+      status: statusFilter,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+      search: search.trim() || undefined,
+      sort,
+      signal: controller.signal,
+    })
+      .then((res) => setData(res))
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : "Failed to load inspection reports.");
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
+  }, [page, modeFilter, statusFilter, dateFrom, dateTo, search, sort, historyRevision]);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await removeInspection(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete inspection record.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const resetFilters = () => {
+    setSearch("");
+    setModeFilter("");
+    setStatusFilter("");
+    setDateFrom("");
+    setDateTo("");
+    setSort("newest");
+    setPage(1);
+  };
+
+  const hasFilters = Boolean(search || modeFilter || statusFilter || dateFrom || dateTo);
+  const exportCsvUrl = getCombinedCsvExportUrl({
+    inspection_mode: modeFilter,
+    status: statusFilter,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+    search: search.trim() || undefined,
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -30,109 +118,379 @@ export function InspectionReports() {
             Inspection Reports
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Real inspection history from this browser session with downloadable CSV reports.
+            Persistent SQLite history covering both Local YOLOv12s and Experimental Cloud Road
+            Damage DET inspections. Survives browser refresh and backend restart.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {records.length > 0 ? (
-            <Button size="sm" variant="outline" onClick={clearSession}>
-              <HugeiconsIcon icon={Delete02Icon} size={16} />
-              Clear Session
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            disabled={records.length === 0}
-            onClick={() => downloadSessionReportCsv(records)}
-          >
+        <Button asChild size="sm" variant={data && data.total > 0 ? "default" : "outline"}>
+          <a href={exportCsvUrl} download>
             <HugeiconsIcon icon={Download04Icon} size={16} />
-            Export Session CSV
-          </Button>
-        </div>
+            Export Filtered CSV
+          </a>
+        </Button>
       </div>
+
+      {/* Filters */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <HugeiconsIcon icon={FilterHorizontalIcon} size={16} className="text-primary-text" />
+              Search &amp; Filter Reports
+            </CardTitle>
+            {hasFilters ? (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                Reset Filters
+              </Button>
+            ) : null}
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="rep-search" className="text-[11px] text-muted-foreground">
+              Search filename / ID
+            </label>
+            <div className="relative">
+              <HugeiconsIcon
+                icon={Search01Icon}
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-2.5 text-muted-foreground"
+              />
+              <input
+                id="rep-search"
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Filename or UUID…"
+                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs text-foreground outline-none focus:border-ring"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="rep-mode" className="text-[11px] text-muted-foreground">
+              Model / Mode
+            </label>
+            <select
+              id="rep-mode"
+              value={modeFilter}
+              onChange={(e) => {
+                setModeFilter(e.target.value as "" | InspectionMode);
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            >
+              <option value="">All Models</option>
+              <option value="standard">Local YOLOv12s</option>
+              <option value="experimental_cloud">Cloud Road Damage DET</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="rep-status" className="text-[11px] text-muted-foreground">
+              Status
+            </label>
+            <select
+              id="rep-status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as "" | InspectionStatus);
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            >
+              <option value="">All Statuses</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="rep-from" className="text-[11px] text-muted-foreground">
+              From Date
+            </label>
+            <input
+              id="rep-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="rep-to" className="text-[11px] text-muted-foreground">
+              To Date
+            </label>
+            <input
+              id="rep-to"
+              type="date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="rep-sort" className="text-[11px] text-muted-foreground">
+              Sort Order
+            </label>
+            <select
+              id="rep-sort"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as "newest" | "oldest");
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+            </select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {error ? (
+        <div role="alert" className="rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive-text">
+          {error}
+        </div>
+      ) : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>Session Inspection History ({records.length})</CardTitle>
+          <CardTitle>Persistent Inspection History ({data?.total ?? 0})</CardTitle>
           <CardDescription>
-            Records live in frontend memory only and are never persisted or fabricated.
+            Combined exports include explicit model/provider columns and blank priority values for
+            unassessed cloud records. PDF export is unavailable in this environment (CSV &amp; JSON
+            supported).
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          {records.length === 0 ? (
+        <CardContent className="flex flex-col gap-4">
+          {loading && !data ? (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : !data || data.items.length === 0 ? (
             <EmptyState
               icon={File02Icon}
-              title="No inspection reports yet"
-              description="Complete a road damage inspection to generate a timestamped record and enable CSV export."
+              title={hasFilters ? "No reports match your filters" : "No inspection reports yet"}
+              description={
+                hasFilters
+                  ? "Adjust or reset your search/filter criteria."
+                  : "Complete a local or opt-in cloud inspection to store a persistent report."
+              }
               action={
-                <Button asChild size="sm">
-                  <Link to="/inspect">Start Inspection</Link>
-                </Button>
+                hasFilters ? (
+                  <Button variant="outline" size="sm" onClick={resetFilters}>
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Button asChild size="sm">
+                    <Link to="/inspect">Start Inspection</Link>
+                  </Button>
+                )
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Inspection Timestamp</TableHead>
-                  <TableHead>Image Filename</TableHead>
-                  <TableHead>Detection Count</TableHead>
-                  <TableHead>Priority Score</TableHead>
-                  <TableHead>Severity Classification</TableHead>
-                  <TableHead className="text-right">Report Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {records.map((rec) => (
-                  <TableRow key={rec.id}>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {formatTimestamp(rec.timestamp)}
-                    </TableCell>
-                    <TableCell className="max-w-[220px] truncate font-medium text-foreground">
-                      {rec.prediction.image_name}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      {rec.prediction.total_detections}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs font-semibold tabular-nums">
-                      {rec.prediction.priority_score} / 100
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={getPriorityBadgeVariant(rec.prediction.overall_priority)}>
-                        {rec.prediction.overall_priority}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            selectRecord(rec.id);
-                            navigate("/detections");
-                          }}
-                        >
-                          <HugeiconsIcon icon={EyeIcon} size={14} />
-                          View
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => downloadSingleInspectionCsv(rec)}
-                        >
-                          <HugeiconsIcon icon={Download04Icon} size={14} />
-                          CSV
-                        </Button>
-                      </div>
-                    </TableCell>
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>ID &amp; Timestamp</TableHead>
+                    <TableHead>Image</TableHead>
+                    <TableHead>Model / Provider</TableHead>
+                    <TableHead>Det.</TableHead>
+                    <TableHead>Severity / Priority</TableHead>
+                    <TableHead>Report</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {data.items.map((rec) => {
+                    const isCloud = rec.severity_status === "not_assessed_experimental";
+                    return (
+                      <TableRow key={rec.id}>
+                        <TableCell>
+                          <div className="font-mono text-[11px] text-foreground">
+                            {rec.id.slice(0, 8)}…
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {formatTimestamp(rec.created_at)}
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-[180px] truncate font-medium text-foreground">
+                          <Link
+                            to={`/inspections/${rec.id}`}
+                            className="hover:text-primary-text hover:underline"
+                          >
+                            {rec.original_filename}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={isCloud ? "sage" : "default"}>
+                            <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={11} />
+                            {rec.model_name}
+                          </Badge>
+                          <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                            {rec.model_provider}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {rec.total_detections}
+                        </TableCell>
+                        <TableCell>
+                          {isCloud ? (
+                            <Badge variant="muted">Severity Not Assessed</Badge>
+                          ) : (
+                            <Badge
+                              variant={getPriorityBadgeVariant(
+                                (rec.priority_label ?? "None") as OverallPriority,
+                              )}
+                            >
+                              {rec.priority_label ?? "None"} ({rec.priority_score ?? 0})
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5 text-[11px]">
+                            <a
+                              href={resolveAssetUrl(rec.annotated_image_url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-primary-text hover:underline"
+                            >
+                              Annotated
+                            </a>
+                            <a
+                              href={resolveAssetUrl(rec.original_image_url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-muted-foreground hover:text-foreground hover:underline"
+                            >
+                              Original
+                            </a>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <Button asChild variant="ghost" size="sm" title="Open full report">
+                              <Link to={`/inspections/${rec.id}`}>
+                                <HugeiconsIcon icon={EyeIcon} size={14} />
+                                Open
+                              </Link>
+                            </Button>
+                            <Button asChild variant="outline" size="sm" title="Download CSV">
+                              <a href={getInspectionReportDownloadUrl(rec.id, "csv")} download>
+                                <HugeiconsIcon icon={Download04Icon} size={14} />
+                                CSV
+                              </a>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Delete ${rec.original_filename}`}
+                              onClick={() => setDeleteTarget(rec)}
+                            >
+                              <HugeiconsIcon
+                                icon={Delete02Icon}
+                                size={15}
+                                className="text-destructive-text"
+                              />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+
+              {data.total_pages > 1 ? (
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    Page {data.page} of {data.total_pages}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
+                      Prev
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page >= data.total_pages}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      Next
+                      <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </>
           )}
         </CardContent>
       </Card>
+
+      {deleteTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-destructive/40 bg-card p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-semibold text-foreground">Delete Inspection Report?</h3>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              Permanently remove{" "}
+              <strong className="text-foreground">{deleteTarget.original_filename}</strong> (
+              <code className="font-mono">{deleteTarget.id.slice(0, 8)}…</code>), its detections,
+              and stored original/annotated image files from disk.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+              >
+                {deleting ? "Deleting…" : "Confirm Delete"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

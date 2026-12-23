@@ -96,7 +96,7 @@ export function ComparisonView({
             <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border bg-background/70">
               {annotatedError ? (
                 <div className="flex flex-col items-center gap-2 p-6 text-center text-xs text-muted-foreground">
-                  <HugeiconsIcon icon={AlertCircleIcon} size={22} className="text-warning" />
+                  <HugeiconsIcon icon={AlertCircleIcon} size={22} className="text-warning-text" />
                   <p>Unable to load annotated output from the backend static endpoint.</p>
                 </div>
               ) : (

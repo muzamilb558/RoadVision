@@ -11,6 +11,9 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
+# Persistent SQLite DB & stored inspection media (Phase 6B)
+backend/data/
+
 # Model weights & checkpoints
 *.pt
 *.pth

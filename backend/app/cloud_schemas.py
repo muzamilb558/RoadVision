@@ -64,3 +64,9 @@ class CloudPredictionResponse(BaseModel):
     annotated_image_url: str
     severity_status: Literal["not_applied_experimental"] = "not_applied_experimental"
     warning: str
+    # Phase 6B additive unified-history fields (strictly backward compatible).
+    inspection_id: str | None = None
+    original_image_url: str | None = None
+    persistent_annotated_image_url: str | None = None
+    report_url: str | None = None
+    cloud_consent_timestamp: str | None = None

@@ -1,24 +1,35 @@
+import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
   Clock01Icon,
   CloudIcon,
+  File02Icon,
   InformationCircleIcon,
   TestTube01Icon,
 } from "@hugeicons/core-free-icons";
 import { ComparisonView } from "@/components/inspection/ComparisonView";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { CloudInspectionView } from "@/types/api";
+import type { CloudPredictionResponse } from "@/types/api";
 import { formatConfidence, formatTimestamp } from "@/utils/formatting";
 
 interface CloudResultsPanelProps {
-  result: CloudInspectionView;
+  id: string;
+  timestamp: string;
+  originalPreviewUrl: string;
+  annotatedImageUrl: string;
+  response: CloudPredictionResponse;
 }
 
-export function CloudResultsPanel({ result }: CloudResultsPanelProps) {
-  const { response } = result;
-
+export function CloudResultsPanel({
+  id,
+  timestamp,
+  originalPreviewUrl,
+  annotatedImageUrl,
+  response,
+}: CloudResultsPanelProps) {
   return (
     <div className="flex flex-col gap-4">
       <div
@@ -26,48 +37,65 @@ export function CloudResultsPanel({ result }: CloudResultsPanelProps) {
         className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-xs text-foreground"
       >
         <div className="flex items-start gap-2.5">
-          <HugeiconsIcon icon={TestTube01Icon} size={16} className="mt-0.5 shrink-0 text-warning" />
+          <HugeiconsIcon icon={TestTube01Icon} size={16} className="mt-0.5 shrink-0 text-warning-text" />
           <span>
-            <strong className="font-semibold text-warning">Isolated Experimental Cloud Output:</strong>{" "}
+            <strong className="font-semibold text-warning-text">Persisted Experimental Cloud Output:</strong>{" "}
             {response.model_name} (<code className="font-mono">{response.model_id}</code> ·{" "}
-            {response.model_architecture}). Results are kept strictly separate from local YOLOv12s
-            session metrics, severity scores, and CSV exports.
+            {response.model_architecture}). Saved to inspection history with{" "}
+            <strong>Severity Not Assessed</strong> — never mixed into local YOLOv12s severity scores.
           </span>
         </div>
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <HugeiconsIcon icon={Clock01Icon} size={13} />
-          {formatTimestamp(result.timestamp)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-muted-foreground">
+            <HugeiconsIcon icon={Clock01Icon} size={13} />
+            {formatTimestamp(timestamp)}
+          </span>
+          {response.inspection_id ? (
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/inspections/${response.inspection_id}`}>
+                <HugeiconsIcon icon={File02Icon} size={14} />
+                Open Full Report
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <ComparisonView
-        key={result.id}
+        key={id}
         imageName={response.image_name}
         imageWidth={response.image_width}
         imageHeight={response.image_height}
-        originalUrl={result.originalPreviewUrl}
-        annotatedUrl={result.annotatedImageUrl}
+        originalUrl={originalPreviewUrl}
+        annotatedUrl={annotatedImageUrl}
         totalDetections={response.total_detections}
         annotatedDescription={`Experimental cloud predictions from ${response.model_id} (original labels)`}
         annotatedAlt={`Experimental cloud detection output for ${response.image_name}`}
       />
 
-      <Card className="border-warning/30">
+      <Card className="border-sage/35">
         <CardHeader className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex flex-wrap items-center gap-2">
-              <HugeiconsIcon icon={CloudIcon} size={18} className="text-warning" />
+              <HugeiconsIcon icon={CloudIcon} size={18} className="text-sage-text" />
               Cloud Detection Results
               <Badge variant="warning">Experimental</Badge>
             </CardTitle>
             <CardDescription>
               Raw predictions returned by {response.provider_name} for{" "}
-              <span className="font-mono text-xs text-foreground">{response.image_name}</span>{" "}
-              (conf {response.confidence_threshold.toFixed(2)}, IoU{" "}
-              {response.iou_threshold.toFixed(2)})
+              <span className="font-mono text-xs text-foreground">{response.image_name}</span>
+              {response.inspection_id ? (
+                <>
+                  {" "}
+                  · ID{" "}
+                  <span className="font-mono text-[11px] text-foreground">
+                    {response.inspection_id.slice(0, 8)}…
+                  </span>
+                </>
+              ) : null}
             </CardDescription>
           </div>
-          <Badge variant="muted">Severity Engine: Not Applied</Badge>
+          <Badge variant="muted">Severity Not Assessed</Badge>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-5">
@@ -99,7 +127,7 @@ export function CloudResultsPanel({ result }: CloudResultsPanelProps) {
             <div className="rounded-lg border border-border bg-background/60 p-4">
               <p className="text-xs text-muted-foreground">Production Severity</p>
               <p className="mt-2 text-xs font-medium text-muted-foreground">
-                Not applied (unvalidated classes)
+                Not assessed (unvalidated classes)
               </p>
             </div>
           </div>
@@ -142,7 +170,7 @@ export function CloudResultsPanel({ result }: CloudResultsPanelProps) {
                       <td className="px-3.5 py-2.5 font-mono text-muted-foreground">
                         [{det.bbox_xyxy.join(", ")}]
                       </td>
-                      <td className="px-3.5 py-2.5 text-muted-foreground">Not applied</td>
+                      <td className="px-3.5 py-2.5 text-muted-foreground">Not assessed</td>
                     </tr>
                   ))}
                 </tbody>
@@ -151,9 +179,9 @@ export function CloudResultsPanel({ result }: CloudResultsPanelProps) {
           )}
 
           <div className="flex items-start gap-2.5 rounded-lg border border-warning/25 bg-warning/8 p-3.5 text-xs leading-relaxed text-muted-foreground">
-            <HugeiconsIcon icon={Alert02Icon} size={16} className="mt-0.5 shrink-0 text-warning" />
+            <HugeiconsIcon icon={Alert02Icon} size={16} className="mt-0.5 shrink-0 text-warning-text" />
             <div className="flex flex-col gap-1">
-              <p className="text-foreground font-medium">Model Limitation &amp; Confidence Notice</p>
+              <p className="font-medium text-foreground">Model Limitation &amp; Confidence Notice</p>
               <p>{response.warning}</p>
               <p className="flex items-center gap-1.5 pt-0.5 text-[11px]">
                 <HugeiconsIcon icon={InformationCircleIcon} size={13} className="shrink-0" />

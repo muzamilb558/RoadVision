@@ -43,8 +43,8 @@ export function ModeSelector({
         className={cn(
           "flex min-w-0 flex-col gap-2.5 rounded-xl border p-4 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
           mode === "standard"
-            ? "border-primary bg-primary/8 ring-1 ring-primary/35"
-            : "border-border bg-card hover:border-border/80 hover:bg-secondary/35",
+            ? "border-primary bg-primary/16 ring-1 ring-eucalyptus/25"
+            : "border-border bg-card hover:border-primary/60 hover:bg-secondary/40",
         )}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -53,7 +53,7 @@ export function ModeSelector({
               className={cn(
                 "flex size-9 shrink-0 items-center justify-center rounded-lg",
                 mode === "standard"
-                  ? "bg-primary/18 text-primary"
+                  ? "bg-primary/25 text-primary-text"
                   : "bg-secondary text-muted-foreground",
               )}
             >
@@ -90,8 +90,8 @@ export function ModeSelector({
         className={cn(
           "flex min-w-0 flex-col gap-2.5 rounded-xl border p-4 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
           mode === "experimental_cloud"
-            ? "border-warning bg-warning/8 ring-1 ring-warning/35"
-            : "border-border bg-card hover:border-warning/40 hover:bg-secondary/35",
+            ? "border-sage bg-sage/10 ring-1 ring-sage/30"
+            : "border-border bg-card hover:border-sage/45 hover:bg-secondary/40",
         )}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -100,7 +100,7 @@ export function ModeSelector({
               className={cn(
                 "flex size-9 shrink-0 items-center justify-center rounded-lg",
                 mode === "experimental_cloud"
-                  ? "bg-warning/20 text-warning"
+                  ? "bg-sage/20 text-sage-text"
                   : "bg-secondary text-muted-foreground",
               )}
             >
@@ -119,7 +119,7 @@ export function ModeSelector({
               <HugeiconsIcon icon={TestTube01Icon} size={12} />
               Experimental
             </Badge>
-            <Badge variant={cloudStatus?.configured ? "info" : "muted"}>
+            <Badge variant={cloudStatus?.configured ? "sage" : "muted"}>
               <HugeiconsIcon icon={Wifi01Icon} size={12} />
               {cloudStatus === null
                 ? "Cloud API"

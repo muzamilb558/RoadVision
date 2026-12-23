@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
@@ -27,26 +28,40 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInspection } from "@/context/InspectionContext";
 import {
-  checkCloudStatus,
   predictRoadDamage,
   resolveAssetUrl,
   runCloudCloseUpScan,
 } from "@/services/api";
 import type {
-  CloudInspectionView,
-  CloudStatusResponse,
+  CloudPredictionResponse,
   InspectionMode,
-  InspectionRecord,
+  PredictionResponse,
 } from "@/types/api";
-import { cn } from "@/lib/utils";
 import { formatTimestamp, getPriorityBadgeVariant } from "@/utils/formatting";
+
+interface LocalView {
+  id: string;
+  originalUrl: string;
+  annotatedUrl: string;
+  prediction: PredictionResponse;
+}
+
+interface CloudView {
+  id: string;
+  timestamp: string;
+  originalUrl: string;
+  annotatedUrl: string;
+  response: CloudPredictionResponse;
+}
 
 export function RoadInspection() {
   const {
-    records,
-    activeRecord,
-    addInspection,
-    selectRecord,
+    inspections,
+    refreshAll,
+    cloudStatus,
+    cloudStatusLoading,
+    cloudStatusError,
+    refreshCloudStatus,
     healthState: { connectionState, health },
   } = useInspection();
 
@@ -55,15 +70,11 @@ export function RoadInspection() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // Isolated experimental cloud state — NEVER merged into InspectionContext or local analytics.
-  const [cloudStatus, setCloudStatus] = useState<CloudStatusResponse | null>(null);
-  const [cloudStatusLoading, setCloudStatusLoading] = useState(false);
-  const [cloudStatusError, setCloudStatusError] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
-  const [cloudResult, setCloudResult] = useState<CloudInspectionView | null>(null);
 
-  // Track blob URLs that were committed to either local session history or the active cloud result.
+  const [localResult, setLocalResult] = useState<LocalView | null>(null);
+  const [cloudResult, setCloudResult] = useState<CloudView | null>(null);
+
   const committedUrlsRef = useRef<Set<string>>(new Set());
 
   const releaseTempUrl = (meta: SelectedImageMeta | null) => {
@@ -71,31 +82,6 @@ export function RoadInspection() {
       URL.revokeObjectURL(meta.previewUrl);
     }
   };
-
-  const refreshCloudStatus = useCallback(async (signal?: AbortSignal) => {
-    setCloudStatusLoading(true);
-    setCloudStatusError(null);
-    try {
-      const status = await checkCloudStatus(signal);
-      setCloudStatus(status);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
-      setCloudStatus(null);
-      setCloudStatusError(
-        err instanceof Error ? err.message : "Unable to check cloud configuration status.",
-      );
-    } finally {
-      setCloudStatusLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void refreshCloudStatus(controller.signal);
-    return () => controller.abort();
-  }, [refreshCloudStatus]);
 
   const handleModeChange = (nextMode: InspectionMode) => {
     if (nextMode === mode || isAnalyzing) return;
@@ -124,16 +110,11 @@ export function RoadInspection() {
     probe.onload = () => {
       setSelected((current) =>
         current && current.previewUrl === previewUrl
-          ? {
-              ...current,
-              naturalWidth: probe.naturalWidth,
-              naturalHeight: probe.naturalHeight,
-            }
+          ? { ...current, naturalWidth: probe.naturalWidth, naturalHeight: probe.naturalHeight }
           : current,
       );
     };
     probe.onerror = () => {
-      // Keep file selectable so user sees clear error if they attempt analysis on a corrupt image.
       setErrorMessage(
         "Browser preview could not decode this file. It may be corrupted — try another JPG or PNG.",
       );
@@ -157,26 +138,26 @@ export function RoadInspection() {
 
     try {
       const prediction = await predictRoadDamage(selected.file);
-      const annotatedImageUrl = resolveAssetUrl(prediction.annotated_image_url);
+      const originalUrl = prediction.original_image_url
+        ? resolveAssetUrl(prediction.original_image_url)
+        : selected.previewUrl;
+      const annotatedUrl = resolveAssetUrl(
+        prediction.persistent_annotated_image_url ?? prediction.annotated_image_url,
+      );
       committedUrlsRef.current.add(selected.previewUrl);
 
-      const newRecord: InspectionRecord = {
-        id:
-          typeof crypto !== "undefined" && "randomUUID" in crypto
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        timestamp: new Date().toISOString(),
-        fileSizeBytes: selected.file.size,
-        originalPreviewUrl: selected.previewUrl,
-        annotatedImageUrl,
+      setLocalResult({
+        id: prediction.inspection_id ?? `${Date.now()}`,
+        originalUrl,
+        annotatedUrl,
         prediction,
-      };
+      });
 
-      addInspection(newRecord);
+      await refreshAll();
       setSuccessMessage(
         prediction.total_detections > 0
-          ? `Analysis complete: ${prediction.total_detections} detection${prediction.total_detections === 1 ? "" : "s"} found (Priority: ${prediction.overall_priority}, Score: ${prediction.priority_score}/100).`
-          : "Analysis complete: no road damage detected at the current threshold (0.25).",
+          ? `Saved local inspection: ${prediction.total_detections} detection${prediction.total_detections === 1 ? "" : "s"} (Priority: ${prediction.overall_priority}, Score: ${prediction.priority_score}/100).`
+          : "Saved local inspection: no road damage detected at threshold 0.25.",
       );
     } catch (err) {
       setErrorMessage(
@@ -195,7 +176,6 @@ export function RoadInspection() {
       void handleLocalAnalyze();
       return;
     }
-    // Experimental cloud mode ALWAYS requires explicit confirmation before any upload.
     setErrorMessage(null);
     setSuccessMessage(null);
     setConsentOpen(true);
@@ -203,31 +183,33 @@ export function RoadInspection() {
 
   const handleConfirmCloudUpload = async () => {
     if (!selected) return;
+    const consentTimestamp = new Date().toISOString();
     setConsentOpen(false);
     setIsAnalyzing(true);
     setErrorMessage(null);
     setSuccessMessage(null);
 
     try {
-      const response = await runCloudCloseUpScan(selected.file);
-      const annotatedImageUrl = resolveAssetUrl(response.annotated_image_url);
+      const response = await runCloudCloseUpScan(selected.file, { consentTimestamp });
+      const originalUrl = response.original_image_url
+        ? resolveAssetUrl(response.original_image_url)
+        : selected.previewUrl;
+      const annotatedUrl = resolveAssetUrl(
+        response.persistent_annotated_image_url ?? response.annotated_image_url,
+      );
       committedUrlsRef.current.add(selected.previewUrl);
 
       setCloudResult({
-        id:
-          typeof crypto !== "undefined" && "randomUUID" in crypto
-            ? crypto.randomUUID()
-            : `cloud-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        timestamp: new Date().toISOString(),
-        originalPreviewUrl: selected.previewUrl,
-        annotatedImageUrl,
+        id: response.inspection_id ?? `cloud-${Date.now()}`,
+        timestamp: response.cloud_consent_timestamp ?? consentTimestamp,
+        originalUrl,
+        annotatedUrl,
         response,
       });
 
+      await refreshAll();
       setSuccessMessage(
-        response.total_detections > 0
-          ? `Experimental cloud scan complete: ${response.total_detections} raw detection${response.total_detections === 1 ? "" : "s"} returned in ${(response.wall_time_ms / 1000).toFixed(2)}s (kept separate from local metrics).`
-          : `Experimental cloud scan complete: 0 detections returned in ${(response.wall_time_ms / 1000).toFixed(2)}s.`,
+        `Saved experimental cloud inspection: ${response.total_detections} raw detection${response.total_detections === 1 ? "" : "s"} in ${(response.wall_time_ms / 1000).toFixed(2)}s (Severity Not Assessed).`,
       );
     } catch (err) {
       setErrorMessage(
@@ -245,6 +227,7 @@ export function RoadInspection() {
     selected?.naturalWidth && selected?.naturalHeight
       ? `${selected.naturalWidth} × ${selected.naturalHeight} px`
       : "Unknown dimensions";
+  const recentHistory = inspections.slice(0, 6);
 
   return (
     <div className="flex flex-col gap-6">
@@ -266,7 +249,7 @@ export function RoadInspection() {
             <Badge variant="danger">Backend offline</Badge>
           ) : null
         ) : cloudStatus?.configured ? (
-          <Badge variant="warning">Cloud Key Configured</Badge>
+          <Badge variant="sage">Cloud Key Configured</Badge>
         ) : cloudStatus ? (
           <Badge variant="danger">ROBOFLOW_API_KEY Missing</Badge>
         ) : (
@@ -282,7 +265,7 @@ export function RoadInspection() {
           <HugeiconsIcon
             icon={Alert02Icon}
             size={18}
-            className="mt-0.5 shrink-0 text-destructive"
+            className="mt-0.5 shrink-0 text-destructive-text"
           />
           <div>
             <p className="font-medium">Cannot reach local FastAPI server</p>
@@ -301,8 +284,8 @@ export function RoadInspection() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Select Inspection Mode</CardTitle>
           <CardDescription>
-            Standard local inference is always the default. Models are never switched silently,
-            images are never uploaded automatically, and local/cloud results are never merged.
+            Every completed inspection is saved automatically to local SQLite history with its
+            originating model preserved. Models never switch silently or auto-fallback.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -318,11 +301,11 @@ export function RoadInspection() {
       </Card>
 
       {isCloudMode ? (
-        <Card className="border-warning/35 bg-warning/5">
+        <Card className="border-sage/35 bg-sage/6">
           <CardHeader className="flex-col gap-3 pb-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
-                <HugeiconsIcon icon={TestTube01Icon} size={17} className="text-warning" />
+                <HugeiconsIcon icon={TestTube01Icon} size={17} className="text-sage-text" />
                 Experimental Cloud Model Notice
                 <Badge variant="warning">Close-Up Domain Only</Badge>
               </CardTitle>
@@ -355,15 +338,16 @@ export function RoadInspection() {
                 <HugeiconsIcon
                   icon={Globe02Icon}
                   size={15}
-                  className="mt-0.5 shrink-0 text-warning"
+                  className="mt-0.5 shrink-0 text-warning-text"
                 />
                 <span className="text-muted-foreground">
                   <strong className="text-foreground">External processing:</strong> Selected images
-                  leave this device and are sent to Roboflow only after you confirm upload.
+                  leave this device only after explicit consent, and the result is stored locally in
+                  SQLite history.
                 </span>
               </div>
               <div className="flex items-start gap-2 rounded-lg border border-border bg-background/60 p-3">
-                <HugeiconsIcon icon={LockIcon} size={15} className="mt-0.5 shrink-0 text-info" />
+                <HugeiconsIcon icon={LockIcon} size={15} className="mt-0.5 shrink-0 text-sage-text" />
                 <span className="text-muted-foreground">
                   <strong className="text-foreground">API status:</strong>{" "}
                   {cloudStatusError
@@ -371,7 +355,7 @@ export function RoadInspection() {
                     : cloudStatus?.configured
                       ? "Server-side ROBOFLOW_API_KEY detected (value never exposed)."
                       : cloudStatus
-                        ? "ROBOFLOW_API_KEY is missing in backend .env. Rotate any exposed key before enabling live scans."
+                        ? "ROBOFLOW_API_KEY is missing in backend .env."
                         : "Checking backend configuration…"}
                 </span>
               </div>
@@ -399,14 +383,6 @@ export function RoadInspection() {
                 ))}
               </div>
             </div>
-
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Validation caveat: close-up pothole detection succeeded on{" "}
-              <strong className="text-foreground">one independent example</strong> (
-              <code className="font-mono">pothole_kyiv_cc0.jpg</code>) alongside a likely
-              false-positive <code className="font-mono">patching</code> region, and returned zero
-              detections on four RDD2022 dashcam photos. Typical API latency is 1.45–3.02 seconds.
-            </p>
           </CardContent>
         </Card>
       ) : null}
@@ -418,7 +394,7 @@ export function RoadInspection() {
           </CardTitle>
           <CardDescription>
             {isCloudMode
-              ? "Supported formats: JPG, JPEG, PNG (max 15 MB). Defaults: confidence 0.25, IoU 0.45. Confirmation dialog appears before any external upload."
+              ? "Supported formats: JPG, JPEG, PNG (max 15 MB). Defaults: confidence 0.25, IoU 0.45. Confirmation dialog appears before every external upload."
               : "Supported formats: JPG, JPEG, PNG (max 15 MB). Uses default backend parameters: confidence 0.25, IoU 0.45, image size 640px."}
           </CardDescription>
         </CardHeader>
@@ -446,25 +422,10 @@ export function RoadInspection() {
             }
           />
 
-          {isCloudMode && cloudStatus !== null && !cloudStatus.configured ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning/10 px-4 py-3 text-xs text-foreground"
-            >
-              <HugeiconsIcon icon={Alert02Icon} size={16} className="mt-0.5 shrink-0 text-warning" />
-              <span>
-                Experimental cloud mode is disabled because{" "}
-                <code className="font-mono">ROBOFLOW_API_KEY</code> is not set in the backend
-                environment. Switch back to <strong>Standard Road Inspection</strong> for offline
-                local inference.
-              </span>
-            </div>
-          ) : null}
-
           {errorMessage ? (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="flex items-start gap-2.5 rounded-lg border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive-text"
             >
               <HugeiconsIcon icon={Alert02Icon} size={18} className="mt-0.5 shrink-0" />
               <span>{errorMessage}</span>
@@ -474,7 +435,7 @@ export function RoadInspection() {
           {successMessage ? (
             <div
               role="status"
-              className="flex items-start gap-2.5 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success"
+              className="flex items-start gap-2.5 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success-text"
             >
               <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} className="mt-0.5 shrink-0" />
               <span>{successMessage}</span>
@@ -506,74 +467,76 @@ export function RoadInspection() {
         </div>
       ) : isCloudMode ? (
         cloudResult ? (
-          <CloudResultsPanel result={cloudResult} />
+          <CloudResultsPanel
+            id={cloudResult.id}
+            timestamp={cloudResult.timestamp}
+            originalPreviewUrl={cloudResult.originalUrl}
+            annotatedImageUrl={cloudResult.annotatedUrl}
+            response={cloudResult.response}
+          />
         ) : (
           <EmptyState
             icon={CloudIcon}
-            title="No experimental cloud scan run yet"
-            description="Select a close-up pothole photograph above and click Run Experimental Cloud Scan. You will be asked to confirm external upload before any request is sent."
+            title="No experimental cloud scan run in this view"
+            description="Select a close-up pothole photo above and click Run Experimental Cloud Scan, or open saved cloud records in Reports."
           />
         )
-      ) : activeRecord ? (
+      ) : localResult ? (
         <div className="flex flex-col gap-6">
           <ComparisonView
-            key={activeRecord.id}
-            imageName={activeRecord.prediction.image_name}
-            imageWidth={activeRecord.prediction.image_width}
-            imageHeight={activeRecord.prediction.image_height}
-            originalUrl={activeRecord.originalPreviewUrl}
-            annotatedUrl={activeRecord.annotatedImageUrl}
-            totalDetections={activeRecord.prediction.total_detections}
+            key={localResult.id}
+            imageName={localResult.prediction.image_name}
+            imageWidth={localResult.prediction.image_width}
+            imageHeight={localResult.prediction.image_height}
+            originalUrl={localResult.originalUrl}
+            annotatedUrl={localResult.annotatedUrl}
+            totalDetections={localResult.prediction.total_detections}
           />
-
-          <DetectionSummaryCard record={activeRecord} />
-
-          {records.length > 1 ? (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <HugeiconsIcon icon={Clock01Icon} size={16} className="text-muted-foreground" />
-                  Switch Session Inspection ({records.length})
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
-                {records.map((rec) => {
-                  const isActive = rec.id === activeRecord.id;
-                  return (
-                    <button
-                      key={rec.id}
-                      type="button"
-                      onClick={() => selectRecord(rec.id)}
-                      className={cn(
-                        "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs transition-colors cursor-pointer",
-                        isActive
-                          ? "border-primary bg-primary/12 text-foreground"
-                          : "border-border bg-background/50 text-muted-foreground hover:bg-secondary hover:text-foreground",
-                      )}
-                    >
-                      <span className="max-w-[180px] truncate font-medium">
-                        {rec.prediction.image_name}
-                      </span>
-                      <Badge variant={getPriorityBadgeVariant(rec.prediction.overall_priority)}>
-                        {rec.prediction.total_detections}
-                      </Badge>
-                      <span className="hidden text-[11px] opacity-75 sm:inline">
-                        {formatTimestamp(rec.timestamp)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </CardContent>
-            </Card>
-          ) : null}
+          <DetectionSummaryCard prediction={localResult.prediction} />
         </div>
       ) : (
         <EmptyState
           icon={Image01Icon}
-          title="Ready to analyze your first road image"
-          description="Select or drop a JPG, JPEG, or PNG image above and click Analyze Road to view real bounding boxes, class predictions, and priority scoring."
+          title="Ready to analyze a road image"
+          description="Select or drop a JPG, JPEG, or PNG image above and click Analyze Road. Completed inspections are persisted automatically."
         />
       )}
+
+      {recentHistory.length > 0 ? (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <HugeiconsIcon icon={Clock01Icon} size={16} className="text-muted-foreground" />
+              Recent Saved Inspections ({inspections.length})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Click any record to open its full persisted report (both models).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {recentHistory.map((rec) => {
+              const isCloud = rec.inspection_mode === "experimental_cloud";
+              return (
+                <Link
+                  key={rec.id}
+                  to={`/inspections/${rec.id}`}
+                  className="flex items-center gap-2 rounded-lg border border-border bg-background/50 px-3 py-1.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <span className="max-w-[160px] truncate font-medium text-foreground">
+                    {rec.original_filename}
+                  </span>
+                  <Badge variant={isCloud ? "sage" : getPriorityBadgeVariant((rec.priority_label ?? "None") as "None" | "Informational" | "Low" | "Medium" | "High")}>
+                    {isCloud ? "Cloud" : `${rec.total_detections}`}
+                  </Badge>
+                  <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                    {formatTimestamp(rec.created_at)}
+                  </span>
+                </Link>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <CloudConsentDialog
         open={consentOpen}

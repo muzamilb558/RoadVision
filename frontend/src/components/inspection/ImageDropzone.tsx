@@ -117,11 +117,11 @@ export function ImageDropzone({
           className={cn(
             "rv-dot-surface flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors",
             isDragging
-              ? "border-primary bg-primary/8"
-              : "border-border hover:border-primary/50 hover:bg-secondary/20",
+              ? "border-sage bg-primary/14"
+              : "border-border hover:border-sage/55 hover:bg-secondary/25",
           )}
         >
-          <div className="mb-3 flex size-13 items-center justify-center rounded-xl bg-primary/14 text-primary">
+          <div className="mb-3 flex size-13 items-center justify-center rounded-xl bg-primary/22 text-primary-text">
             <HugeiconsIcon icon={CloudUploadIcon} size={26} />
           </div>
           <p className="text-sm font-semibold text-foreground">
@@ -144,7 +144,7 @@ export function ImageDropzone({
           <div className="relative h-44 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary/40 lg:h-36 lg:w-56">
             {previewError ? (
               <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-xs text-muted-foreground">
-                <HugeiconsIcon icon={AlertCircleIcon} size={20} className="text-warning" />
+                <HugeiconsIcon icon={AlertCircleIcon} size={20} className="text-warning-text" />
                 <span>Preview unavailable</span>
               </div>
             ) : (
@@ -161,7 +161,7 @@ export function ImageDropzone({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <HugeiconsIcon icon={Image01Icon} size={16} className="shrink-0 text-primary" />
+                  <HugeiconsIcon icon={Image01Icon} size={16} className="shrink-0 text-primary-text" />
                   <p className="truncate text-sm font-semibold text-foreground">
                     {selected.file.name}
                   </p>

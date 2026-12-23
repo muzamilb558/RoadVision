@@ -1,7 +1,7 @@
-import type { InspectionRecord } from "@/types/api";
+import type { UnifiedInspectionDetail, UnifiedInspectionSummary } from "@/types/api";
 
-function escapeCsvCell(value: string | number): string {
-  let raw = String(value);
+function escapeCsvCell(value: string | number | null | undefined): string {
+  let raw = value === null || value === undefined ? "" : String(value);
   // Defend spreadsheet software against CSV formula injection on untrusted filenames.
   if (/^[=+\-@\t\r]/.test(raw)) {
     raw = `'${raw}`;
@@ -24,100 +24,92 @@ function triggerCsvDownload(csvText: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function downloadSessionReportCsv(records: InspectionRecord[]): void {
+/**
+ * Client-side fallback CSV exporter preserving originating model & unassessed cloud fields.
+ * Primary exports are served directly by `GET /api/inspections/export.csv` and
+ * `GET /api/inspections/{id}/report?format=csv`.
+ */
+export function downloadUnifiedHistoryCsv(records: UnifiedInspectionSummary[]): void {
   const header = [
-    "Inspection Timestamp",
+    "Inspection ID",
+    "Timestamp (UTC)",
+    "Inspection Mode",
+    "Model Provider",
+    "Model Name",
+    "Model ID",
     "Image Filename",
-    "Image Width (px)",
-    "Image Height (px)",
     "Total Detections",
+    "Severity Status",
     "Priority Score (0-100)",
-    "Overall Priority",
-    "Detected Class Codes",
+    "Priority Label",
   ];
 
   const rows = records.map((rec) => {
-    const p = rec.prediction;
-    const codes = p.detections.map((d) => `${d.class_code}(${d.confidence.toFixed(4)})`).join("; ");
+    const isCloud = rec.severity_status === "not_assessed_experimental";
     return [
-      rec.timestamp,
-      p.image_name,
-      p.image_width,
-      p.image_height,
-      p.total_detections,
-      p.priority_score,
-      p.overall_priority,
-      codes || "None",
+      rec.id,
+      rec.created_at,
+      rec.inspection_mode,
+      rec.model_provider,
+      rec.model_name,
+      rec.model_id,
+      rec.original_filename,
+      rec.total_detections,
+      isCloud ? "Not Assessed (Experimental)" : "Assessed (Prototype)",
+      isCloud ? "" : (rec.priority_score ?? ""),
+      isCloud ? "Not Assessed" : (rec.priority_label ?? ""),
     ].map(escapeCsvCell);
   });
 
   const csv = [header.map(escapeCsvCell).join(","), ...rows.map((r) => r.join(","))].join("\r\n");
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  triggerCsvDownload(csv, `roadvision_session_report_${stamp}.csv`);
+  triggerCsvDownload(csv, `roadvision_history_${stamp}.csv`);
 }
 
-export function downloadSingleInspectionCsv(record: InspectionRecord): void {
-  const p = record.prediction;
+export function downloadSingleUnifiedCsv(detail: UnifiedInspectionDetail): void {
+  const isCloud = detail.severity_status === "not_assessed_experimental";
   const header = [
-    "Inspection Timestamp",
+    "Inspection ID",
+    "Timestamp (UTC)",
+    "Model Provider",
+    "Model Name",
+    "Model ID",
     "Image Filename",
-    "Detection #",
-    "Class Index",
-    "Class Code",
-    "Damage Type",
+    "Original Class Name",
+    "Display Class Name",
     "Confidence",
     "BBox X1",
     "BBox Y1",
     "BBox X2",
     "BBox Y2",
-    "Severity",
-    "Priority Weight",
+    "Severity Status",
+    "Detection Severity",
     "Overall Priority Score",
-    "Overall Priority",
   ];
 
-  const rows =
-    p.detections.length > 0
-      ? p.detections.map((det, idx) =>
-          [
-            record.timestamp,
-            p.image_name,
-            idx + 1,
-            det.class_index,
-            det.class_code,
-            det.class_name,
-            det.confidence.toFixed(4),
-            det.bbox_xyxy[0],
-            det.bbox_xyxy[1],
-            det.bbox_xyxy[2],
-            det.bbox_xyxy[3],
-            det.severity,
-            det.priority_weight,
-            p.priority_score,
-            p.overall_priority,
-          ].map(escapeCsvCell),
-        )
-      : [
-          [
-            record.timestamp,
-            p.image_name,
-            0,
-            "",
-            "",
-            "No Damage Detected",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "None",
-            0,
-            p.priority_score,
-            p.overall_priority,
-          ].map(escapeCsvCell),
-        ];
+  const rows = detail.detections.map((det) =>
+    [
+      detail.id,
+      detail.created_at,
+      detail.model_provider,
+      detail.model_name,
+      detail.model_id,
+      detail.original_filename,
+      det.original_class_name,
+      det.display_class_name,
+      det.confidence.toFixed(4),
+      det.bbox_xyxy[0],
+      det.bbox_xyxy[1],
+      det.bbox_xyxy[2],
+      det.bbox_xyxy[3],
+      isCloud ? "Not Assessed (Experimental)" : "Assessed (Prototype)",
+      isCloud ? "Not Assessed" : (det.severity_level ?? ""),
+      isCloud ? "" : (detail.priority_score ?? ""),
+    ].map(escapeCsvCell),
+  );
 
   const csv = [header.map(escapeCsvCell).join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-  const safeBase = p.image_name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "_") || "road";
-  triggerCsvDownload(csv, `roadvision_${safeBase}_report.csv`);
+  const safeBase =
+    detail.original_filename.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "_") || "road";
+  triggerCsvDownload(csv, `roadvision_${safeBase}_${detail.id.slice(0, 8)}.csv`);
 }

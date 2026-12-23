@@ -50,12 +50,12 @@ export function CloudConsentDialog({
       aria-labelledby="cloud-consent-title"
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-warning/40 bg-card shadow-2xl"
+        className="w-full max-w-lg rounded-xl border border-border bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/15 text-warning">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sage/15 text-sage-text">
               <HugeiconsIcon icon={CloudUploadIcon} size={18} />
             </span>
             <div>
@@ -93,7 +93,7 @@ export function CloudConsentDialog({
 
           <ul className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground">
             <li className="flex items-start gap-2">
-              <HugeiconsIcon icon={Alert02Icon} size={15} className="mt-0.5 shrink-0 text-warning" />
+              <HugeiconsIcon icon={Alert02Icon} size={15} className="mt-0.5 shrink-0 text-warning-text" />
               <span>
                 This image <strong className="text-foreground">leaves your local machine</strong>{" "}
                 and is transmitted over HTTPS to an external cloud provider for inference. Do not
@@ -101,7 +101,7 @@ export function CloudConsentDialog({
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <HugeiconsIcon icon={LockIcon} size={15} className="mt-0.5 shrink-0 text-info" />
+              <HugeiconsIcon icon={LockIcon} size={15} className="mt-0.5 shrink-0 text-sage-text" />
               <span>
                 Credentials stay strictly server-side in <code className="font-mono">.env</code>.
                 Only <strong className="text-foreground">one request</strong> is sent with{" "}
@@ -110,10 +110,12 @@ export function CloudConsentDialog({
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <HugeiconsIcon icon={Alert02Icon} size={15} className="mt-0.5 shrink-0 text-warning" />
+              <HugeiconsIcon icon={Alert02Icon} size={15} className="mt-0.5 shrink-0 text-warning-text" />
               <span>
-                Experimental model results are <strong className="text-foreground">never merged</strong>{" "}
-                with local YOLOv12s dashboard metrics, reports, or production severity scores.
+                After completion, the image, detections, and metadata are{" "}
+                <strong className="text-foreground">saved locally in SQLite history</strong> so the
+                record appears across Overview, Detections, Severity (as{" "}
+                <em>Not Assessed</em>), and Reports. You can delete any record anytime from Reports.
               </span>
             </li>
           </ul>
@@ -123,7 +125,7 @@ export function CloudConsentDialog({
               type="checkbox"
               checked={acknowledged}
               onChange={(e) => setAcknowledged(e.target.checked)}
-              className="mt-0.5 size-4 accent-amber-500"
+              className="mt-0.5 size-4 accent-primary"
             />
             <span>
               I understand this image will be sent to {providerName} for one experimental inference
@@ -138,9 +140,9 @@ export function CloudConsentDialog({
           </Button>
           <Button
             type="button"
+            variant="sage"
             disabled={!acknowledged}
             onClick={onConfirm}
-            className="bg-warning text-black hover:bg-warning/90"
           >
             <HugeiconsIcon icon={CloudUploadIcon} size={16} />
             Confirm &amp; Upload to Cloud

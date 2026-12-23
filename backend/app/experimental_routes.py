@@ -6,8 +6,9 @@ Never invokes the local YOLOv12s `model_manager` or production `severity.py`.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 
 from .cloud_providers import (
     CloudDetectionProvider,
@@ -16,6 +17,7 @@ from .cloud_providers import (
 )
 from .cloud_schemas import CloudPredictionResponse, CloudStatusResponse
 from .config import settings
+from .inspection_service import InspectionService, get_inspection_service
 from .preprocessing import ImageValidationError, validate_and_decode_image
 from .schemas import ErrorResponse
 
@@ -64,7 +66,12 @@ async def run_close_up_pothole_scan(
         le=0.95,
         description="Optional NMS overlap/IoU threshold override (default: 0.45).",
     ),
+    consent_timestamp: str | None = Form(
+        default=None,
+        description="Optional UTC ISO-8601 timestamp when explicit upload consent was acknowledged.",
+    ),
     provider: CloudDetectionProvider = Depends(get_cloud_provider),
+    inspection_service: InspectionService = Depends(get_inspection_service),
 ) -> CloudPredictionResponse:
     """Validate an uploaded photograph and perform one opt-in cloud inference request."""
     try:
@@ -95,6 +102,30 @@ async def run_close_up_pothole_scan(
         raise HTTPException(
             status_code=500,
             detail="Experimental cloud scan failed unexpectedly.",
+        ) from exc
+
+    try:
+        ann_name = Path(result["annotated_image_url"]).name
+        provider_out = getattr(provider, "_output_dir", None) or settings.output_dir
+        annotated_bytes = (Path(provider_out) / ann_name).read_bytes()
+        saved = inspection_service.save_cloud_inspection(
+            decoded_image=decoded,
+            original_bytes=payload,
+            annotated_bytes=annotated_bytes,
+            cloud_result=result,
+            cloud_consent_timestamp=consent_timestamp,
+        )
+        result["inspection_id"] = saved["id"]
+        result["original_image_url"] = saved["original_image_url"]
+        # Preserve legacy `/outputs/cloud_...` annotated_image_url for strict backward compatibility.
+        result["persistent_annotated_image_url"] = saved["annotated_image_url"]
+        result["report_url"] = saved["report_url"]
+        result["cloud_consent_timestamp"] = saved["cloud_consent_timestamp"]
+    except Exception as exc:
+        logger.exception("Failed to persist cloud inspection for '%s': %s", decoded.filename, type(exc).__name__)
+        raise HTTPException(
+            status_code=500,
+            detail="Cloud inference succeeded, but saving the inspection record failed.",
         ) from exc
 
     return CloudPredictionResponse(**result)

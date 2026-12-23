@@ -1,64 +1,101 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  CheckmarkCircle02Icon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  CloudIcon,
+  File02Icon,
   FilterHorizontalIcon,
+  LaptopIcon,
+  Search01Icon,
   Target02Icon,
 } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
+import { fetchDetections, resolveAssetUrl } from "@/services/api";
+import type { DetectionListResponse, InspectionMode, UnifiedDetectionRow } from "@/types/api";
 import { cn } from "@/lib/utils";
 import {
-  DAMAGE_CLASSES,
   formatBbox,
   formatConfidence,
-  getPriorityBadgeVariant,
+  formatTimestamp,
   getSeverityBadgeVariant,
 } from "@/utils/formatting";
 
 export function DetectionResults() {
-  const { records, activeRecord, selectRecord } = useInspection();
-  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const { historyRevision } = useInspection();
 
-  const filteredDetections = useMemo(() => {
-    if (!activeRecord) return [];
-    if (categoryFilter === "ALL") return activeRecord.prediction.detections;
-    return activeRecord.prediction.detections.filter((det) => det.class_code === categoryFilter);
-  }, [activeRecord, categoryFilter]);
+  const [modeFilter, setModeFilter] = useState<"" | InspectionMode>("");
+  const [classFilter, setClassFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [minConf, setMinConf] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
-  if (!activeRecord) {
-    return (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Detection Results
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Detailed bounding boxes, class codes, detector confidence, and prototype severity for
-            the selected inspection.
-          </p>
-        </div>
+  const [data, setData] = useState<DetectionListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedRow, setSelectedRow] = useState<UnifiedDetectionRow | null>(null);
+  const [previewKind, setPreviewKind] = useState<"annotated" | "original">("annotated");
 
-        <EmptyState
-          icon={Target02Icon}
-          title="No detection records available"
-          description="Run an inspection on the Road Inspection page to inspect real bounding boxes and confidence scores."
-          action={
-            <Button asChild size="sm">
-              <Link to="/inspect">Analyze a Road Image</Link>
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    const parsedMinConf =
+      minConf.trim() !== "" && !Number.isNaN(Number(minConf))
+        ? Math.min(1, Math.max(0, Number(minConf)))
+        : undefined;
 
-  const { prediction } = activeRecord;
+    fetchDetections({
+      page,
+      page_size: 20,
+      inspection_mode: modeFilter,
+      class_name: classFilter || undefined,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+      min_conf: parsedMinConf,
+      search: search.trim() || undefined,
+      signal: controller.signal,
+    })
+      .then((res) => {
+        setData(res);
+        setSelectedRow((current) =>
+          current && res.items.some((r) => r.id === current.id)
+            ? current
+            : (res.items[0] ?? null),
+        );
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : "Failed to load detections.");
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
+  }, [page, modeFilter, classFilter, dateFrom, dateTo, minConf, search, historyRevision]);
+
+  const resetFilters = () => {
+    setModeFilter("");
+    setClassFilter("");
+    setDateFrom("");
+    setDateTo("");
+    setMinConf("");
+    setSearch("");
+    setPage(1);
+  };
+
+  const hasFilters = Boolean(modeFilter || classFilter || dateFrom || dateTo || minConf || search);
+
+  const localClasses = data?.available_local_classes ?? [];
+  const cloudClasses = data?.available_cloud_classes ?? [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -68,179 +105,401 @@ export function DetectionResults() {
             Detection Results
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Showing actual YOLOv12s predictions for{" "}
-            <span className="font-mono text-xs text-foreground">{prediction.image_name}</span> (
-            {prediction.image_width}×{prediction.image_height} px).
+            Unified detection browser across both Local YOLOv12s and Cloud Road Damage DET —
+            original class labels preserved without mixing taxonomies.
           </p>
         </div>
-        <Badge variant={getPriorityBadgeVariant(prediction.overall_priority)}>
-          Overall Priority: {prediction.overall_priority} ({prediction.priority_score}/100)
-        </Badge>
+        <Badge variant="muted">{data?.total ?? 0} total detections</Badge>
       </div>
 
-      {records.length > 1 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">Inspection:</span>
-          {records.map((rec) => (
-            <button
-              key={rec.id}
-              type="button"
-              onClick={() => {
-                selectRecord(rec.id);
-                setCategoryFilter("ALL");
+      {/* Filters */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <HugeiconsIcon icon={FilterHorizontalIcon} size={16} className="text-primary-text" />
+              Filter Detections
+            </CardTitle>
+            {hasFilters ? (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                Reset Filters
+              </Button>
+            ) : null}
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="det-search" className="text-[11px] text-muted-foreground">
+              Search filename / ID
+            </label>
+            <div className="relative">
+              <HugeiconsIcon
+                icon={Search01Icon}
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-2.5 text-muted-foreground"
+              />
+              <input
+                id="det-search"
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="e.g. pothole..."
+                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs text-foreground outline-none focus:border-ring"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="det-mode" className="text-[11px] text-muted-foreground">
+              Source Model
+            </label>
+            <select
+              id="det-mode"
+              value={modeFilter}
+              onChange={(e) => {
+                setModeFilter(e.target.value as "" | InspectionMode);
+                setClassFilter("");
+                setPage(1);
               }}
-              className={cn(
-                "rounded-lg border px-3 py-1.5 text-xs transition-colors cursor-pointer",
-                rec.id === activeRecord.id
-                  ? "border-primary bg-primary/14 font-medium text-foreground"
-                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
             >
-              {rec.prediction.image_name} ({rec.prediction.total_detections})
-            </button>
-          ))}
+              <option value="">All Models</option>
+              <option value="standard">Local YOLOv12s</option>
+              <option value="experimental_cloud">Cloud Road Damage DET</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="det-class" className="text-[11px] text-muted-foreground">
+              Original Class
+            </label>
+            <select
+              id="det-class"
+              value={classFilter}
+              onChange={(e) => {
+                setClassFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            >
+              <option value="">All Classes</option>
+              {(modeFilter === "" || modeFilter === "standard") && localClasses.length > 0 ? (
+                <optgroup label="Local YOLOv12s (RDD2022)">
+                  {localClasses.map((cls) => (
+                    <option key={`local-${cls}`} value={cls}>
+                      {cls}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {(modeFilter === "" || modeFilter === "experimental_cloud") &&
+              cloudClasses.length > 0 ? (
+                <optgroup label="Cloud Road Damage DET (raw)">
+                  {cloudClasses.map((cls) => (
+                    <option key={`cloud-${cls}`} value={cls}>
+                      {cls}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="det-conf" className="text-[11px] text-muted-foreground">
+              Min Confidence (0–1)
+            </label>
+            <input
+              id="det-conf"
+              type="number"
+              min="0"
+              max="1"
+              step="0.05"
+              value={minConf}
+              onChange={(e) => {
+                setMinConf(e.target.value);
+                setPage(1);
+              }}
+              placeholder="e.g. 0.50"
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="det-from" className="text-[11px] text-muted-foreground">
+              From Date
+            </label>
+            <input
+              id="det-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="det-to" className="text-[11px] text-muted-foreground">
+              To Date
+            </label>
+            <input
+              id="det-to"
+              type="date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {error ? (
+        <div role="alert" className="rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive-text">
+          {error}
         </div>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
+        <Card className="lg:col-span-2">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Annotated Image</CardTitle>
+            <CardTitle className="text-base">
+              Detections ({data?.items.length ?? 0} shown of {data?.total ?? 0})
+            </CardTitle>
             <CardDescription className="text-xs">
-              Direct output served from backend static files.
+              Click any row to preview its original and annotated images on the right.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border bg-background/70">
-              <img
-                src={activeRecord.annotatedImageUrl}
-                alt={`Annotated output for ${prediction.image_name}`}
-                className="h-full w-full object-contain"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader className="gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle>Detected Defects ({filteredDetections.length})</CardTitle>
-                <CardDescription>
-                  Bounding box coordinates are clamped integer pixels in [x1, y1, x2, y2].
-                </CardDescription>
+          <CardContent className="flex flex-col gap-4">
+            {loading && !data ? (
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
               </div>
-              {categoryFilter !== "ALL" ? (
-                <Button variant="ghost" size="sm" onClick={() => setCategoryFilter("ALL")}>
-                  Reset filter
-                </Button>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <HugeiconsIcon
-                icon={FilterHorizontalIcon}
-                size={15}
-                className="mr-1 text-muted-foreground"
-              />
-              <button
-                type="button"
-                onClick={() => setCategoryFilter("ALL")}
-                className={cn(
-                  "rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer",
-                  categoryFilter === "ALL"
-                    ? "border-primary bg-primary/14 font-medium text-primary"
-                    : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
-                )}
-              >
-                All ({prediction.total_detections})
-              </button>
-              {DAMAGE_CLASSES.map((cls) => {
-                const count = prediction.detections.filter((d) => d.class_code === cls.code).length;
-                return (
-                  <button
-                    key={cls.code}
-                    type="button"
-                    onClick={() => setCategoryFilter(cls.code)}
-                    className={cn(
-                      "rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer",
-                      categoryFilter === cls.code
-                        ? "border-primary bg-primary/14 font-medium text-primary"
-                        : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
-                      count === 0 && "opacity-50",
-                    )}
-                  >
-                    {cls.code} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          </CardHeader>
-
-          <CardContent>
-            {prediction.total_detections === 0 ? (
+            ) : !data || data.items.length === 0 ? (
               <EmptyState
-                icon={CheckmarkCircle02Icon}
-                title="Clean road — zero detections"
-                description="YOLOv12s returned no road damage boxes at confidence threshold 0.25 for this image."
-                className="py-10"
-              />
-            ) : filteredDetections.length === 0 ? (
-              <EmptyState
-                icon={FilterHorizontalIcon}
-                title={`No ${categoryFilter} detections in this image`}
-                description="Choose another category filter or reset to All to view detected damage."
-                className="py-10"
+                icon={Target02Icon}
+                title={hasFilters ? "No detections match your filters" : "No detections persisted yet"}
+                description={
+                  hasFilters
+                    ? "Try broadening or resetting the active filters."
+                    : "Run a local or opt-in cloud inspection to populate detection records."
+                }
                 action={
-                  <Button variant="outline" size="sm" onClick={() => setCategoryFilter("ALL")}>
-                    Show All Detections
-                  </Button>
+                  hasFilters ? (
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
+                      Reset Filters
+                    </Button>
+                  ) : (
+                    <Button asChild size="sm">
+                      <Link to="/inspect">Open Road Inspection</Link>
+                    </Button>
+                  )
                 }
               />
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>Damage Type</TableHead>
-                    <TableHead>Class Code</TableHead>
-                    <TableHead>Confidence Score</TableHead>
-                    <TableHead>Bounding Box Coordinates</TableHead>
-                    <TableHead>Severity</TableHead>
-                    <TableHead>Priority Weight</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredDetections.map((det, idx) => (
-                    <TableRow key={`${det.class_code}-${idx}-${det.bbox_xyxy.join("-")}`}>
-                      <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                        {idx + 1}
-                      </TableCell>
-                      <TableCell className="font-medium text-foreground">{det.class_name}</TableCell>
-                      <TableCell className="font-mono text-xs text-primary">
-                        {det.class_code}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs tabular-nums">
-                        {formatConfidence(det.confidence)}{" "}
-                        <span className="text-muted-foreground">
-                          ({det.confidence.toFixed(4)})
-                        </span>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {formatBbox(det.bbox_xyxy)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={getSeverityBadgeVariant(det.severity)}>
-                          {det.severity}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs font-semibold tabular-nums">
-                        {det.priority_weight}
-                      </TableCell>
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Image &amp; Date</TableHead>
+                      <TableHead>Model</TableHead>
+                      <TableHead>Original Class</TableHead>
+                      <TableHead>Conf.</TableHead>
+                      <TableHead>BBox [x1,y1,x2,y2]</TableHead>
+                      <TableHead>Severity</TableHead>
+                      <TableHead />
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {data.items.map((det) => {
+                      const isCloud = det.inspection_mode === "experimental_cloud";
+                      const active = selectedRow?.id === det.id;
+                      return (
+                        <TableRow
+                          key={det.id}
+                          onClick={() => setSelectedRow(det)}
+                          className={cn(
+                            "cursor-pointer",
+                            active && "bg-primary/14 hover:bg-primary/18",
+                          )}
+                        >
+                          <TableCell>
+                            <div className="max-w-[160px] truncate text-xs font-medium text-foreground">
+                              {det.original_filename}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {formatTimestamp(det.created_at)}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={isCloud ? "sage" : "default"}>
+                              <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={11} />
+                              {isCloud ? "Cloud" : "Local"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-mono text-xs font-medium text-primary-text">
+                              {det.original_class_name}
+                            </span>
+                            {!isCloud && det.display_class_name !== det.original_class_name ? (
+                              <span className="block text-[10px] text-muted-foreground">
+                                {det.display_class_name}
+                              </span>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {formatConfidence(det.confidence)}
+                          </TableCell>
+                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                            {formatBbox(det.bbox_xyxy)}
+                          </TableCell>
+                          <TableCell>
+                            {det.severity_level ? (
+                              <Badge variant={getSeverityBadgeVariant(det.severity_level)}>
+                                {det.severity_level}
+                              </Badge>
+                            ) : (
+                              <Badge variant="muted">Not Assessed</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              asChild
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Link to={`/inspections/${det.inspection_id}`}>Report</Link>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+
+                {data.total_pages > 1 ? (
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>
+                      Page {data.page} of {data.total_pages}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
+                        Prev
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={page >= data.total_pages}
+                        onClick={() => setPage((p) => p + 1)}
+                      >
+                        Next
+                        <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="h-fit">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Selected Detection Preview</CardTitle>
+            <CardDescription className="truncate text-xs">
+              {selectedRow ? selectedRow.original_filename : "Select a row to inspect images"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {selectedRow ? (
+              <>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewKind("annotated")}
+                    className={cn(
+                      "flex-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                      previewKind === "annotated"
+                        ? "border-primary bg-primary/22 text-primary-text"
+                        : "border-border bg-background/60 text-muted-foreground",
+                    )}
+                  >
+                    Annotated
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewKind("original")}
+                    className={cn(
+                      "flex-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                      previewKind === "original"
+                        ? "border-primary bg-primary/22 text-primary-text"
+                        : "border-border bg-background/60 text-muted-foreground",
+                    )}
+                  >
+                    Original
+                  </button>
+                </div>
+                <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border bg-background/70">
+                  <img
+                    src={resolveAssetUrl(
+                      previewKind === "annotated"
+                        ? selectedRow.annotated_image_url
+                        : selectedRow.original_image_url,
+                    )}
+                    alt={`${previewKind} image for ${selectedRow.original_filename}`}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-background/50 p-3 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Model</span>
+                    <span className="font-medium text-foreground">{selectedRow.model_name}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Original Class</span>
+                    <span className="font-mono text-primary-text">{selectedRow.original_class_name}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Confidence</span>
+                    <span className="font-mono text-foreground">
+                      {formatConfidence(selectedRow.confidence)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Severity</span>
+                    <span className="text-foreground">
+                      {selectedRow.severity_level ?? "Not Assessed"}
+                    </span>
+                  </div>
+                </div>
+                <Button asChild size="sm" variant="outline">
+                  <Link to={`/inspections/${selectedRow.inspection_id}`}>
+                    <HugeiconsIcon icon={File02Icon} size={14} />
+                    Open Full Inspection Report
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <div className="py-10 text-center text-xs text-muted-foreground">
+                No detection selected.
+              </div>
             )}
           </CardContent>
         </Card>

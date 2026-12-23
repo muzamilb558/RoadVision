@@ -1,9 +1,16 @@
 import type {
   CloudPredictionResponse,
   CloudStatusResponse,
+  DeleteInspectionResponse,
+  DetectionListResponse,
   ErrorResponse,
   HealthResponse,
+  InspectionListResponse,
+  InspectionMode,
+  InspectionStatus,
+  OverviewSummaryResponse,
   PredictionResponse,
+  UnifiedInspectionDetail,
 } from "@/types/api";
 
 const RAW_BASE_URL =
@@ -43,19 +50,16 @@ async function parseErrorDetail(response: Response): Promise<string> {
   return response.statusText || `Request failed with HTTP ${response.status}.`;
 }
 
-export async function checkHealth(signal?: AbortSignal): Promise<HealthResponse> {
+async function fetchJson<T>(path: string, init?: RequestInit, fallbackError?: string): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/health`, {
-      method: "GET",
-      signal,
-    });
+    response = await fetch(`${API_BASE_URL}${path}`, init);
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw err;
     }
     throw new ApiError(
-      `Cannot reach the RoadVision backend at ${API_BASE_URL}. Ensure FastAPI is running.`,
+      fallbackError ?? `Cannot reach the RoadVision backend at ${API_BASE_URL}. Ensure FastAPI is running.`,
       0,
     );
   }
@@ -64,7 +68,11 @@ export async function checkHealth(signal?: AbortSignal): Promise<HealthResponse>
     throw new ApiError(await parseErrorDetail(response), response.status);
   }
 
-  return (await response.json()) as HealthResponse;
+  return (await response.json()) as T;
+}
+
+export async function checkHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return fetchJson<HealthResponse>("/api/health", { method: "GET", signal });
 }
 
 export interface PredictOptions {
@@ -79,7 +87,6 @@ export async function predictRoadDamage(
   options: PredictOptions = {},
 ): Promise<PredictionResponse> {
   const formData = new FormData();
-  // Exact multipart field name required by backend/app/main.py (`file: UploadFile = File(...)`).
   formData.append("file", file);
 
   const params = new URLSearchParams();
@@ -88,88 +95,165 @@ export async function predictRoadDamage(
   if (typeof options.imgsz === "number") params.set("imgsz", String(options.imgsz));
   const query = params.toString() ? `?${params.toString()}` : "";
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/api/predict${query}`, {
-      method: "POST",
-      body: formData,
-      signal: options.signal,
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw err;
-    }
-    throw new ApiError(
-      `Network error communicating with ${API_BASE_URL}/api/predict. Check that the backend server is running.`,
-      0,
-    );
-  }
-
-  if (!response.ok) {
-    throw new ApiError(await parseErrorDetail(response), response.status);
-  }
-
-  return (await response.json()) as PredictionResponse;
+  return fetchJson<PredictionResponse>(
+    `/api/predict${query}`,
+    { method: "POST", body: formData, signal: options.signal },
+    `Network error communicating with ${API_BASE_URL}/api/predict. Check that the backend server is running.`,
+  );
 }
 
-/* ---------- Phase 5B: Isolated Experimental Cloud API Helpers ---------- */
+/* ---------- Phase 5B/6B: Experimental Cloud API Helpers ---------- */
 
 export async function checkCloudStatus(signal?: AbortSignal): Promise<CloudStatusResponse> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/api/experiments/close-up-pothole-scan/status`, {
-      method: "GET",
-      signal,
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw err;
-    }
-    throw new ApiError(
-      `Cannot reach the RoadVision backend at ${API_BASE_URL} to check cloud configuration status.`,
-      0,
-    );
-  }
-
-  if (!response.ok) {
-    throw new ApiError(await parseErrorDetail(response), response.status);
-  }
-
-  return (await response.json()) as CloudStatusResponse;
+  return fetchJson<CloudStatusResponse>(
+    "/api/experiments/close-up-pothole-scan/status",
+    { method: "GET", signal },
+    `Cannot reach the RoadVision backend at ${API_BASE_URL} to check cloud configuration status.`,
+  );
 }
 
 export async function runCloudCloseUpScan(
   file: File,
-  options: Pick<PredictOptions, "conf" | "iou" | "signal"> = {},
+  options: Pick<PredictOptions, "conf" | "iou" | "signal"> & { consentTimestamp?: string } = {},
 ): Promise<CloudPredictionResponse> {
   const formData = new FormData();
   formData.append("file", file);
+  if (options.consentTimestamp) {
+    formData.append("consent_timestamp", options.consentTimestamp);
+  }
 
   const params = new URLSearchParams();
   if (typeof options.conf === "number") params.set("conf", String(options.conf));
   if (typeof options.iou === "number") params.set("iou", String(options.iou));
   const query = params.toString() ? `?${params.toString()}` : "";
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/api/experiments/close-up-pothole-scan${query}`, {
-      method: "POST",
-      body: formData,
-      signal: options.signal,
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw err;
+  return fetchJson<CloudPredictionResponse>(
+    `/api/experiments/close-up-pothole-scan${query}`,
+    { method: "POST", body: formData, signal: options.signal },
+    `Network error communicating with ${API_BASE_URL}/api/experiments/close-up-pothole-scan.`,
+  );
+}
+
+/* ---------- Phase 6B: Unified Server-Backed History, Detections & Reports ---------- */
+
+export interface InspectionQueryParams {
+  page?: number;
+  page_size?: number;
+  model_id?: string;
+  inspection_mode?: InspectionMode | "";
+  model_provider?: string;
+  status?: InspectionStatus | "";
+  date_from?: string;
+  date_to?: string;
+  search?: string;
+  sort?: "newest" | "oldest";
+  signal?: AbortSignal;
+}
+
+export interface DetectionQueryParams {
+  page?: number;
+  page_size?: number;
+  model_id?: string;
+  inspection_mode?: InspectionMode | "";
+  class_name?: string;
+  date_from?: string;
+  date_to?: string;
+  min_conf?: number;
+  search?: string;
+  signal?: AbortSignal;
+}
+
+function buildQuery(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
     }
-    throw new ApiError(
-      `Network error communicating with ${API_BASE_URL}/api/experiments/close-up-pothole-scan.`,
-      0,
-    );
   }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
 
-  if (!response.ok) {
-    throw new ApiError(await parseErrorDetail(response), response.status);
-  }
+export async function fetchOverviewSummary(signal?: AbortSignal): Promise<OverviewSummaryResponse> {
+  return fetchJson<OverviewSummaryResponse>("/api/overview/summary", { method: "GET", signal });
+}
 
-  return (await response.json()) as CloudPredictionResponse;
+export async function fetchInspections(
+  params: InspectionQueryParams = {},
+): Promise<InspectionListResponse> {
+  const query = buildQuery({
+    page: params.page,
+    page_size: params.page_size,
+    model_id: params.model_id,
+    inspection_mode: params.inspection_mode,
+    model_provider: params.model_provider,
+    status: params.status,
+    date_from: params.date_from,
+    date_to: params.date_to,
+    search: params.search,
+    sort: params.sort,
+  });
+  return fetchJson<InspectionListResponse>(`/api/inspections${query}`, {
+    method: "GET",
+    signal: params.signal,
+  });
+}
+
+export async function fetchInspectionById(
+  inspectionId: string,
+  signal?: AbortSignal,
+): Promise<UnifiedInspectionDetail> {
+  return fetchJson<UnifiedInspectionDetail>(`/api/inspections/${encodeURIComponent(inspectionId)}`, {
+    method: "GET",
+    signal,
+  });
+}
+
+export async function fetchDetections(
+  params: DetectionQueryParams = {},
+): Promise<DetectionListResponse> {
+  const query = buildQuery({
+    page: params.page,
+    page_size: params.page_size,
+    model_id: params.model_id,
+    inspection_mode: params.inspection_mode,
+    class_name: params.class_name,
+    date_from: params.date_from,
+    date_to: params.date_to,
+    min_conf: params.min_conf,
+    search: params.search,
+  });
+  return fetchJson<DetectionListResponse>(`/api/detections${query}`, {
+    method: "GET",
+    signal: params.signal,
+  });
+}
+
+export async function deleteInspection(inspectionId: string): Promise<DeleteInspectionResponse> {
+  return fetchJson<DeleteInspectionResponse>(`/api/inspections/${encodeURIComponent(inspectionId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function getInspectionReportDownloadUrl(
+  inspectionId: string,
+  format: "csv" | "json",
+): string {
+  const extra = format === "json" ? "&download=true" : "";
+  return `${API_BASE_URL}/api/inspections/${encodeURIComponent(inspectionId)}/report?format=${format}${extra}`;
+}
+
+export function getCombinedCsvExportUrl(
+  params: Omit<InspectionQueryParams, "page" | "page_size" | "sort" | "signal"> = {},
+): string {
+  const query = buildQuery({
+    model_id: params.model_id,
+    inspection_mode: params.inspection_mode,
+    model_provider: params.model_provider,
+    status: params.status,
+    date_from: params.date_from,
+    date_to: params.date_to,
+    search: params.search,
+  });
+  return `${API_BASE_URL}/api/inspections/export.csv${query}`;
 }

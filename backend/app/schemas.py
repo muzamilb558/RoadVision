@@ -42,6 +42,13 @@ class PredictionResponse(BaseModel):
     priority_score: int = Field(..., ge=0, le=100)
     overall_priority: Literal["None", "Informational", "Low", "Medium", "High"]
     annotated_image_url: str
+    # Phase 6B additive unified-history fields (strictly backward compatible).
+    inspection_id: str | None = None
+    original_image_url: str | None = None
+    persistent_annotated_image_url: str | None = None
+    report_url: str | None = None
+    inference_time_ms: float | None = Field(default=None, ge=0.0)
+    severity_status: Literal["assessed_prototype"] = "assessed_prototype"
 
 
 class ErrorResponse(BaseModel):

@@ -26,42 +26,42 @@ export const NAV_ITEMS: NavItemConfig[] = [
     to: "/",
     label: "Overview Dashboard",
     shortLabel: "Overview",
-    subtitle: "Session-based road inspection telemetry and activity summary",
+    subtitle: "Unified persistent telemetry across local and cloud inspection modes",
     icon: DashboardSquare01Icon,
   },
   {
     to: "/inspect",
     label: "Road Inspection",
     shortLabel: "Inspection",
-    subtitle: "Upload a road photograph to run live YOLOv12s inference",
+    subtitle: "Local YOLOv12s default and opt-in experimental cloud pothole scan",
     icon: Camera01Icon,
   },
   {
     to: "/detections",
     label: "Detection Results",
     shortLabel: "Detections",
-    subtitle: "Inspect bounding boxes, class codes, and model confidence",
+    subtitle: "Browse detections from both models with original class labels",
     icon: Target02Icon,
   },
   {
     to: "/severity",
     label: "Severity Prioritization",
     shortLabel: "Severity",
-    subtitle: "Explainable prototype risk scoring and maintenance guidance",
+    subtitle: "Local prototype scores alongside unassessed experimental cloud records",
     icon: BalanceScaleIcon,
   },
   {
     to: "/reports",
     label: "Inspection Reports",
     shortLabel: "Reports",
-    subtitle: "Review current session records and export CSV summaries",
+    subtitle: "Persistent dual-model history with search, filters, and CSV/JSON exports",
     icon: File02Icon,
   },
   {
     to: "/model",
     label: "About the Model",
     shortLabel: "Model Info",
-    subtitle: "Architecture, taxonomy, verified parameters, and licensing",
+    subtitle: "Technical profiles, verified metrics, licensing, and limitations for both models",
     icon: AiChipIcon,
   },
 ];
@@ -113,7 +113,7 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
               "group flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors",
               collapsed && "justify-center px-0",
               isActive
-                ? "bg-primary/14 text-primary"
+                ? "bg-primary/28 text-primary-text ring-1 ring-inset ring-eucalyptus/25"
                 : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
             )
           }
@@ -125,7 +125,9 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
                 size={19}
                 className={cn(
                   "shrink-0 transition-colors",
-                  isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
+                  isActive
+                    ? "text-primary-text"
+                    : "text-muted-foreground group-hover:text-foreground",
                 )}
               />
               {!collapsed ? <span className="truncate">{item.shortLabel}</span> : null}
@@ -188,9 +190,9 @@ export function Sidebar({
             </button>
           ) : (
             <div className="rounded-lg border border-border/80 bg-background/50 px-3 py-2.5">
-              <div className="text-xs font-medium text-foreground">Local Inference Mode</div>
+              <div className="text-xs font-medium text-foreground">Persistent Dual-Model</div>
               <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                YOLOv12s runs on FastAPI. Session data resets on browser refresh.
+                Saved locally in SQLite. Local YOLOv12s is default; cloud scans are opt-in.
               </div>
             </div>
           )}
@@ -222,7 +224,7 @@ export function Sidebar({
             </div>
             <div className="border-t border-sidebar-border p-3">
               <div className="rounded-lg border border-border/80 bg-background/50 px-3 py-2.5 text-[11px] text-muted-foreground">
-                Local FastAPI backend · Session-only state
+                SQLite-backed dual-model history on localhost
               </div>
             </div>
           </aside>

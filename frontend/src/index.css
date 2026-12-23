@@ -5,68 +5,211 @@
 @theme inline {
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+
+  --color-sage: var(--sage);
+  --color-sage-foreground: var(--sage-foreground);
+  --color-sage-text: var(--sage-text);
+
+  --color-eucalyptus: var(--eucalyptus);
+  --color-eucalyptus-foreground: var(--eucalyptus-foreground);
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
+
   --color-success: var(--success);
+  --color-success-text: var(--success-text);
+
   --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+
   --color-info: var(--info);
+  --color-info-text: var(--info-text);
+
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
 }
 
-/* RoadVision dark-charcoal infrastructure palette inspired by Watermelon UI Astrix (MIT) */
+/* Approved Caledon Green Light Mode Palette (if `.dark` class is removed) */
 :root,
+.light {
+  --radius: 0.625rem;
+
+  --background: #f5f8f4;
+  --foreground: #17251b;
+  --card: #ffffff;
+  --card-foreground: #17251b;
+  --popover: #ffffff;
+  --popover-foreground: #17251b;
+
+  --primary: #38664a;
+  --primary-hover: #2f5d40;
+  /* #FFFFFF on #38664A = 6.63:1 (passes WCAG AA+). */
+  --primary-foreground: #ffffff;
+  --primary-text: #38664a;
+
+  /* Accent green (#477659) for secondary brand emphasis in light mode. */
+  --sage: #477659;
+  /* #FFFFFF on #477659 = 5.25:1 (passes WCAG AA). */
+  --sage-foreground: #ffffff;
+  /* #2F5D40 on #FFFFFF = 7.61:1 (passes WCAG AAA). */
+  --sage-text: #2f5d40;
+
+  --eucalyptus: #477659;
+  --eucalyptus-foreground: #ffffff;
+
+  --secondary: #eaf1ea;
+  --secondary-foreground: #17251b;
+  --muted: #eaf1ea;
+  --muted-foreground: #526357;
+  --accent: #eaf1ea;
+  --accent-foreground: #17251b;
+
+  --destructive: #dc2626;
+  /* #FFFFFF on #DC2626 = 4.83:1 (passes WCAG AA). */
+  --destructive-foreground: #ffffff;
+  --destructive-text: #b91c1c;
+
+  --success: #16a34a;
+  --success-text: #15803d;
+
+  --warning: #d97706;
+  --warning-text: #b45309;
+
+  --info: #0284c7;
+  --info-text: #0369a1;
+
+  --border: #cedccf;
+  --input: #cedccf;
+  --ring: #38664a;
+
+  --sidebar: #eaf1ea;
+  --sidebar-foreground: #17251b;
+  --sidebar-accent: #dfeae0;
+  --sidebar-border: #cedccf;
+
+  --chart-1: #2f5d40;
+  --chart-2: #38664a;
+  --chart-3: #477659;
+  --chart-4: #5a8263;
+  --chart-5: #526357;
+  --chart-6: #466b54;
+  --chart-7: #6b8073;
+  --chart-cloud-slice: #6d9477;
+  --chart-grid: rgba(23, 37, 27, 0.09);
+  --chart-axis: #526357;
+  --chart-cursor: rgba(56, 102, 74, 0.08);
+  --chart-slice-stroke: #ffffff;
+
+  --card-shadow: 0 1px 2px rgba(23, 37, 27, 0.06), 0 1px 3px rgba(23, 37, 27, 0.04);
+}
+
+/* RoadVision Approved Dark Palette: Caledon Green (Forest, Caledon, Sage & Eucalyptus) */
 .dark {
   --radius: 0.625rem;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.195 0 0);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.696 0.19 44);
-  --primary-foreground: oklch(0.13 0 0);
-  --secondary: oklch(0.245 0 0);
-  --secondary-foreground: oklch(0.94 0 0);
-  --muted: oklch(0.24 0 0);
-  --muted-foreground: oklch(0.67 0 0);
-  --accent: oklch(0.265 0 0);
-  --accent-foreground: oklch(0.97 0 0);
-  --destructive: oklch(0.64 0.21 24);
-  --destructive-foreground: oklch(0.98 0 0);
-  --success: oklch(0.68 0.17 152);
-  --warning: oklch(0.76 0.16 74);
-  --info: oklch(0.69 0.15 248);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.696 0.19 44 / 65%);
-  --sidebar: oklch(0.175 0 0);
-  --sidebar-foreground: oklch(0.94 0 0);
-  --sidebar-accent: oklch(0.25 0 0);
-  --sidebar-border: oklch(1 0 0 / 9%);
+
+  --background: #0d1712;
+  --foreground: #f1f5f0;
+  --card: #14231b;
+  --card-foreground: #f1f5f0;
+  --popover: #14231b;
+  --popover-foreground: #f1f5f0;
+
+  --primary: #477659;
+  --primary-hover: #3f7552;
+  /* #FFFFFF on #477659 = 5.25:1, hover #3F7552 = 5.42:1 (passes WCAG AA). */
+  --primary-foreground: #ffffff;
+  /* Soft Eucalyptus #ACE1AF on #14231B = 11.00:1 (passes WCAG AAA). */
+  --primary-text: #ace1af;
+
+  /* Secondary green #8FAF96 for cloud emphasis and secondary brand actions. */
+  --sage: #8faf96;
+  /* #0D1712 on #8FAF96 = 7.61:1 (passes WCAG AAA). */
+  --sage-foreground: #0d1712;
+  /* #8FAF96 on #14231B = 6.80:1 (passes WCAG AA+). */
+  --sage-text: #8faf96;
+
+  /* Soft green accent #ACE1AF (dark foreground #0D1712 = 12.32:1, AAA). */
+  --eucalyptus: #ace1af;
+  --eucalyptus-foreground: #0d1712;
+
+  --secondary: #1e3226;
+  --secondary-foreground: #f1f5f0;
+  --muted: #1e3226;
+  --muted-foreground: #b0bdb3;
+  --accent: #1e3226;
+  --accent-foreground: #f1f5f0;
+
+  --destructive: #dc2626;
+  /* #FFFFFF on #DC2626 = 4.83:1 (passes WCAG AA; #F1F5F0 would be 4.38:1). */
+  --destructive-foreground: #ffffff;
+  /* #F87171 on #14231B = 5.90:1 (passes WCAG AA). */
+  --destructive-text: #f87171;
+
+  --success: #16a34a;
+  --success-text: #4ade80;
+
+  --warning: #d97706;
+  --warning-text: #fbbf24;
+
+  /* Semantic info only (e.g., Low severity / informational status — not branding). */
+  --info: #0ea5e9;
+  --info-text: #38bdf8;
+
+  --border: #2b4435;
+  --input: #2b4435;
+  /* #8FAF96 on #0D1712 = 7.61:1 and on #14231B = 6.80:1 for crisp keyboard focus. */
+  --ring: #8faf96;
+
+  --sidebar: #101d15;
+  --sidebar-foreground: #f1f5f0;
+  --sidebar-accent: #1e3226;
+  --sidebar-border: #2b4435;
+
+  --chart-1: #477659;
+  --chart-2: #63936e;
+  --chart-3: #8faf96;
+  --chart-4: #ace1af;
+  --chart-5: #6e8276;
+  --chart-6: #7ca984;
+  --chart-7: #b0bdb3;
+  --chart-cloud-slice: #8faf96;
+  --chart-grid: rgba(176, 189, 179, 0.14);
+  --chart-axis: #b0bdb3;
+  --chart-cursor: rgba(143, 175, 150, 0.12);
+  --chart-slice-stroke: #14231b;
+
+  --card-shadow: 0 1px 2px rgba(6, 12, 9, 0.55), 0 0 0 1px rgba(43, 68, 53, 0.18);
 }
 
 @layer base {
@@ -81,15 +224,24 @@
     font-family: var(--font-sans);
     min-height: 100%;
   }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.rv-card-surface {
+  box-shadow: var(--card-shadow);
 }
 
 .rv-dot-surface {
   background-image: radial-gradient(
     circle,
-    color-mix(in oklab, var(--foreground) 5%, transparent) 1.5px,
-    transparent 1.5px
+    color-mix(in srgb, var(--primary) 14%, transparent) 1.25px,
+    transparent 1.25px
   );
-  background-size: 16px 16px;
+  background-size: 18px 18px;
 }
 
 .rv-table-scroll {

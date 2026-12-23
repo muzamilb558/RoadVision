@@ -3,12 +3,13 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowRight01Icon,
   CheckmarkCircle02Icon,
+  File02Icon,
   Target02Icon,
 } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { InspectionRecord } from "@/types/api";
+import type { PredictionResponse } from "@/types/api";
 import {
   formatConfidence,
   getPriorityBadgeVariant,
@@ -16,11 +17,10 @@ import {
 } from "@/utils/formatting";
 
 interface DetectionSummaryCardProps {
-  record: InspectionRecord;
+  prediction: PredictionResponse;
 }
 
-export function DetectionSummaryCard({ record }: DetectionSummaryCardProps) {
-  const { prediction } = record;
+export function DetectionSummaryCard({ prediction }: DetectionSummaryCardProps) {
   const counts = new Map<string, { name: string; count: number; maxConf: number; severity: string }>();
 
   for (const det of prediction.detections) {
@@ -44,28 +44,45 @@ export function DetectionSummaryCard({ record }: DetectionSummaryCardProps) {
         <div>
           <CardTitle className="flex items-center gap-2">
             {prediction.total_detections > 0 ? (
-              <HugeiconsIcon icon={Target02Icon} size={18} className="text-primary" />
+              <HugeiconsIcon icon={Target02Icon} size={18} className="text-primary-text" />
             ) : (
-              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} className="text-success" />
+              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} className="text-success-text" />
             )}
             Detection Summary
           </CardTitle>
           <CardDescription>
-            Exact response from FastAPI YOLOv12s inference for{" "}
+            Persisted YOLOv12s result for{" "}
             <span className="font-mono text-xs text-foreground">{prediction.image_name}</span>
+            {prediction.inspection_id ? (
+              <>
+                {" "}
+                · ID{" "}
+                <span className="font-mono text-[11px] text-foreground">
+                  {prediction.inspection_id.slice(0, 8)}…
+                </span>
+              </>
+            ) : null}
           </CardDescription>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {prediction.inspection_id ? (
+            <Button asChild size="sm">
+              <Link to={`/inspections/${prediction.inspection_id}`}>
+                <HugeiconsIcon icon={File02Icon} size={14} />
+                Open Full Report
+              </Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline" size="sm">
             <Link to="/detections">
-              View Bounding Boxes
+              All Detections
               <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
             </Link>
           </Button>
           <Button asChild variant="secondary" size="sm">
             <Link to="/severity">
-              Severity Breakdown
+              Severity Page
               <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
             </Link>
           </Button>
@@ -102,7 +119,7 @@ export function DetectionSummaryCard({ record }: DetectionSummaryCardProps) {
 
         {prediction.total_detections === 0 ? (
           <div className="rounded-lg border border-success/25 bg-success/8 p-4 text-sm text-foreground">
-            <strong className="font-medium text-success">No road damage detected.</strong> At the
+            <strong className="font-medium text-success-text">No road damage detected.</strong> At the
             default confidence threshold (0.25), the model found zero cracks, potholes, or repairs
             in this image. Overall priority is <code className="font-mono text-xs">None</code>.
           </div>
@@ -119,7 +136,7 @@ export function DetectionSummaryCard({ record }: DetectionSummaryCardProps) {
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-primary">{code}</span>
+                      <span className="font-mono text-xs font-semibold text-primary-text">{code}</span>
                       <span className="text-sm font-medium text-foreground">{info.name}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
