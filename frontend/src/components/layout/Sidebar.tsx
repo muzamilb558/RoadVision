@@ -157,7 +157,7 @@ export function Sidebar({
       >
         <div
           className={cn(
-            "flex h-14 shrink-0 items-center border-b border-sidebar-border px-4",
+            "flex h-12 shrink-0 items-center border-b border-sidebar-border px-4",
             collapsed ? "justify-center" : "justify-between",
           )}
         >
@@ -190,12 +190,9 @@ export function Sidebar({
               <HugeiconsIcon icon={SidebarLeft01Icon} size={18} />
             </button>
           ) : (
-            <div className="rounded-lg border border-border/80 bg-background/50 px-3 py-2.5">
-              <div className="text-xs font-medium text-foreground">Persistent Dual-Model</div>
-              <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                Saved locally in SQLite. Local YOLOv12s is default; cloud scans are opt-in.
-              </div>
-            </div>
+            <p className="truncate px-1 text-center text-[11px] text-muted-foreground">
+              RoadVision v2 · Local-first AI
+            </p>
           )}
         </div>
       </aside>
@@ -209,7 +206,7 @@ export function Sidebar({
         className="flex h-full"
       >
         <aside className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
-          <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4">
+          <div className="flex h-12 items-center justify-between border-b border-sidebar-border px-4">
             <BrandMark collapsed={false} />
             <button
               type="button"
@@ -224,12 +221,9 @@ export function Sidebar({
             <NavList collapsed={false} onNavigate={onCloseMobile} />
           </div>
           <div className="border-t border-sidebar-border p-3">
-            <div className="rounded-lg border border-border/80 bg-background/50 px-3 py-2.5">
-              <div className="text-xs font-medium text-foreground">Persistent Dual-Model</div>
-              <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                Saved locally in SQLite. Local YOLOv12s is default; cloud scans are opt-in.
-              </div>
-            </div>
+            <p className="truncate px-1 text-center text-[11px] text-muted-foreground">
+              RoadVision v2 · Local-first AI
+            </p>
           </div>
         </aside>
       </ModalDialog>

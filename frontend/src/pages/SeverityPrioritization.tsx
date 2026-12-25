@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
   BalanceScaleIcon,
   CheckmarkCircle02Icon,
   CloudIcon,
@@ -51,6 +53,7 @@ export function SeverityPrioritization() {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<"all" | "local" | "cloud">("all");
   const [detail, setDetail] = useState<UnifiedInspectionDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -97,13 +100,22 @@ export function SeverityPrioritization() {
     [allInspections],
   );
 
-  const activeSummary = useMemo(() => {
-    if (allInspections.length === 0) return null;
+  const filteredInspections = useMemo(() => {
+    if (severityFilter === "local") return assessedLocal;
+    if (severityFilter === "cloud") return unassessedCloud;
+    return allInspections;
+  }, [allInspections, assessedLocal, unassessedCloud, severityFilter]);
+
+  const activeIndex = useMemo(() => {
+    if (filteredInspections.length === 0) return -1;
     if (selectedId) {
-      return allInspections.find((r) => r.id === selectedId) ?? allInspections[0];
+      const idx = filteredInspections.findIndex((r) => r.id === selectedId);
+      if (idx >= 0) return idx;
     }
-    return allInspections[0];
-  }, [allInspections, selectedId]);
+    return 0;
+  }, [filteredInspections, selectedId]);
+
+  const activeSummary = activeIndex >= 0 ? filteredInspections[activeIndex] : null;
 
   useEffect(() => {
     if (!activeSummary) {
@@ -209,7 +221,7 @@ export function SeverityPrioritization() {
 
       {allInspections.length > 0 ? (
         <>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="severity-inspection-select" className="text-xs font-medium text-muted-foreground">
                 Select inspection ({allInspections.length} of {totalCount} loaded)
@@ -229,51 +241,124 @@ export function SeverityPrioritization() {
             <select
               id="severity-inspection-select"
               value={activeSummary?.id ?? ""}
+              disabled={filteredInspections.length === 0}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="h-9 max-w-xl rounded-lg border border-input bg-background px-3 text-xs text-foreground focus:border-ring"
+              className="h-9 max-w-xl rounded-lg border border-input bg-background px-3 text-xs text-foreground focus:border-ring disabled:opacity-60"
             >
-              {allInspections.map((rec) => {
-                const isCloud = rec.severity_status === "not_assessed_experimental";
-                const tag = isCloud
-                  ? "Cloud · Not assessed"
-                  : `Local · ${rec.priority_label ?? "None"} (${rec.priority_score ?? 0})`;
-                return (
-                  <option key={rec.id} value={rec.id}>
-                    {rec.original_filename} — {tag} — {formatTimestamp(rec.created_at)}
-                  </option>
-                );
-              })}
+              {filteredInspections.length === 0 ? (
+                <option value="">No inspections match this filter</option>
+              ) : (
+                filteredInspections.map((rec) => {
+                  const isCloud = rec.severity_status === "not_assessed_experimental";
+                  const tag = isCloud
+                    ? "Cloud · Not assessed"
+                    : `Local · ${rec.priority_label ?? "None"} (${rec.priority_score ?? 0})`;
+                  return (
+                    <option key={rec.id} value={rec.id}>
+                      {rec.original_filename} — {tag} — {formatTimestamp(rec.created_at)}
+                    </option>
+                  );
+                })
+              )}
             </select>
-            <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto py-0.5 pr-1">
-              {allInspections.map((rec) => {
-                const isCloud = rec.severity_status === "not_assessed_experimental";
-                const isActive = activeSummary?.id === rec.id;
-                return (
-                  <button
-                    key={rec.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setSelectedId(rec.id)}
-                    className={cn(
-                      "inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors cursor-pointer",
-                      isActive
-                        ? isCloud
-                          ? "border-2 border-sage bg-sage/14 font-medium text-foreground"
-                          : "border-2 border-primary bg-primary/22 font-medium text-foreground"
-                        : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-                    )}
-                  >
-                    <span className="max-w-[140px] truncate">{rec.original_filename}</span>
-                    <Badge variant={isCloud ? "muted" : getPriorityBadgeVariant((rec.priority_label ?? "None") as OverallPriority)}>
-                      {isCloud ? "Not assessed" : rec.priority_score ?? 0}
-                    </Badge>
-                  </button>
-                );
-              })}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-card px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-foreground tabular-nums">
+                  Inspection {filteredInspections.length > 0 ? activeIndex + 1 : 0} of{" "}
+                  {filteredInspections.length}
+                </span>
+                <div
+                  role="group"
+                  aria-label="Filter inspections by assessment status"
+                  className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/60 p-0.5"
+                >
+                  {(
+                    [
+                      { key: "all", label: `All (${allInspections.length})` },
+                      { key: "local", label: `Assessed local (${assessedLocal.length})` },
+                      { key: "cloud", label: `Not assessed (${unassessedCloud.length})` },
+                    ] as const
+                  ).map((opt) => {
+                    const active = severityFilter === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setSeverityFilter(opt.key);
+                          setSelectedId(null);
+                        }}
+                        className={cn(
+                          "rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                          active
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={activeIndex <= 0}
+                  aria-label="Previous inspection"
+                  onClick={() => {
+                    if (activeIndex > 0) setSelectedId(filteredInspections[activeIndex - 1].id);
+                  }}
+                >
+                  <HugeiconsIcon icon={ArrowLeft01Icon} size={13} />
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={activeIndex < 0 || activeIndex >= filteredInspections.length - 1}
+                  aria-label="Next inspection"
+                  onClick={() => {
+                    if (activeIndex >= 0 && activeIndex < filteredInspections.length - 1) {
+                      setSelectedId(filteredInspections[activeIndex + 1].id);
+                    }
+                  }}
+                >
+                  Next
+                  <HugeiconsIcon icon={ArrowRight01Icon} size={13} />
+                </Button>
+              </div>
             </div>
           </div>
 
-          {loadingDetail || !detail ? (
+          {filteredInspections.length === 0 ? (
+            <EmptyState
+              icon={BalanceScaleIcon}
+              title="No inspections match this filter"
+              description="Switch back to All to browse every loaded inspection record."
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSeverityFilter("all");
+                    setSelectedId(null);
+                  }}
+                >
+                  Show all inspections
+                </Button>
+              }
+            />
+          ) : loadingDetail || !detail ? (
             <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">
               Loading persisted inspection details…
             </div>

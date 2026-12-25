@@ -231,7 +231,7 @@ export function ImageDropzone({
                 disabled={isAnalyzing}
                 onClick={() => inputRef.current?.click()}
               >
-                Choose Another Image
+                Choose another image
               </Button>
             </div>
           </div>

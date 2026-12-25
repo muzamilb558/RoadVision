@@ -272,8 +272,7 @@ export function InspectionReports() {
           <CardTitle>Persistent Inspection History ({data?.total ?? 0})</CardTitle>
           <CardDescription>
             Combined exports include explicit model/provider columns and blank priority values for
-            unassessed cloud records. PDF export is unavailable in this environment (CSV &amp; JSON
-            supported).
+            unassessed cloud records. Export inspection records as CSV or JSON.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

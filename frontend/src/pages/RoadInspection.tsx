@@ -8,9 +8,7 @@ import {
   ArrowUp01Icon,
   CheckmarkCircle02Icon,
   Clock01Icon,
-  CloudIcon,
   Globe02Icon,
-  Image01Icon,
   LockIcon,
   RefreshIcon,
 } from "@hugeicons/core-free-icons";
@@ -26,7 +24,6 @@ import { ModeSelector } from "@/components/inspection/ModeSelector";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInspection } from "@/context/InspectionContext";
 import {
@@ -493,13 +490,7 @@ export function RoadInspection() {
             annotatedImageUrl={cloudResult.annotatedUrl}
             response={cloudResult.response}
           />
-        ) : (
-          <EmptyState
-            icon={CloudIcon}
-            title="No experimental cloud scan run in this view"
-            description="Select a close-up pothole photo above and click Run Experimental Cloud Scan, or open saved cloud records in Reports."
-          />
-        )
+        ) : null
       ) : localResult ? (
         <div className="flex flex-col gap-6">
           <ComparisonView
@@ -513,13 +504,7 @@ export function RoadInspection() {
           />
           <DetectionSummaryCard prediction={localResult.prediction} />
         </div>
-      ) : (
-        <EmptyState
-          icon={Image01Icon}
-          title="Ready to analyze a road image"
-          description="Select or drop a JPG, JPEG, or PNG image above and click Analyze Road. Completed inspections are persisted automatically."
-        />
-      )}
+      ) : null}
 
       {recentHistory.length > 0 ? (
         <Card>
