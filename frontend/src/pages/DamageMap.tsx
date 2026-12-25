@@ -9,7 +9,12 @@ import {
   MapsLocation01Icon,
   RefreshIcon,
 } from "@hugeicons/core-free-icons";
-import { LeafletDamageMap } from "@/components/map/LeafletDamageMap";
+import {
+  BASEMAP_STORAGE_KEY,
+  HAS_CARTO_KEY,
+  LeafletDamageMap,
+  type MapBasemap,
+} from "@/components/map/LeafletDamageMap";
 import { SPRING_CRISP } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +43,23 @@ const FILTER_OPTIONS: Array<{ id: MapSeverityFilter; label: string }> = [
   { id: "unassessed", label: "Not assessed" },
 ];
 
+const CARTO_DISABLED_TOOLTIP =
+  "Configure VITE_CARTO_API_KEY in frontend/.env.local to enable CARTO basemaps";
+
+function readInitialBasemap(): MapBasemap {
+  if (typeof window === "undefined") {
+    return HAS_CARTO_KEY ? "carto" : "osm";
+  }
+  try {
+    const stored = window.localStorage.getItem(BASEMAP_STORAGE_KEY);
+    if (stored === "carto" && HAS_CARTO_KEY) return "carto";
+    if (stored === "osm") return "osm";
+  } catch {
+    // Ignore storage access errors.
+  }
+  return HAS_CARTO_KEY ? "carto" : "osm";
+}
+
 export function DamageMap() {
   const { historyRevision } = useInspection();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -47,7 +69,18 @@ export function DamageMap() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<MapSeverityFilter>("all");
+  const [basemap, setBasemap] = useState<MapBasemap>(readInitialBasemap);
   const [focusedId, setFocusedId] = useState<string | null>(() => searchParams.get("focus"));
+
+  const handleBasemapChange = useCallback((next: MapBasemap) => {
+    const resolved: MapBasemap = next === "carto" && HAS_CARTO_KEY ? "carto" : "osm";
+    setBasemap(resolved);
+    try {
+      window.localStorage.setItem(BASEMAP_STORAGE_KEY, resolved);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, []);
 
   const loadGeo = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -169,44 +202,90 @@ export function DamageMap() {
         <section className="grid gap-4 lg:grid-cols-3">
           {/* 2/3 Map Stage */}
           <div className="relative flex flex-col gap-2.5 lg:col-span-2">
-            {/* Animated severity filter pills */}
+            {/* Severity filter pills + basemap switcher */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                role="group"
-                aria-label="Filter map markers by severity"
-                className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1"
-              >
-                {FILTER_OPTIONS.map((opt) => {
-                  const active = filter === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setFilter(opt.id);
-                        setFocusedId(null);
-                      }}
-                      className={cn(
-                        "relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
-                        active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {active ? (
-                        <motion.span
-                          layoutId="map-severity-pill"
-                          transition={prefersReduced ? { duration: 0 } : SPRING_CRISP}
-                          aria-hidden="true"
-                          className="absolute inset-0 rounded-md bg-primary"
-                        />
-                      ) : null}
-                      <span className="relative z-10">{opt.label}</span>
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Filter map markers by severity"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1"
+                >
+                  {FILTER_OPTIONS.map((opt) => {
+                    const active = filter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setFilter(opt.id);
+                          setFocusedId(null);
+                        }}
+                        className={cn(
+                          "relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                          active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="map-severity-pill"
+                            transition={prefersReduced ? { duration: 0 } : SPRING_CRISP}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-md bg-primary"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Select map basemap"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1"
+                >
+                  {(
+                    [
+                      { id: "carto", label: "CARTO", disabled: !HAS_CARTO_KEY },
+                      { id: "osm", label: "OpenStreetMap", disabled: false },
+                    ] as const
+                  ).map((opt) => {
+                    const active = basemap === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        disabled={opt.disabled}
+                        title={opt.disabled ? CARTO_DISABLED_TOOLTIP : undefined}
+                        onClick={() => handleBasemapChange(opt.id)}
+                        className={cn(
+                          "relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                          opt.disabled
+                            ? "cursor-not-allowed text-muted-foreground opacity-60"
+                            : "cursor-pointer",
+                          active
+                            ? "text-primary-foreground"
+                            : !opt.disabled && "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="map-basemap-pill"
+                            transition={prefersReduced ? { duration: 0 } : SPRING_CRISP}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-md bg-primary"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-[#ef4444]" aria-hidden="true" />
                   High
@@ -230,6 +309,7 @@ export function DamageMap() {
               <LeafletDamageMap
                 items={filteredItems}
                 focusedId={effectiveFocusedId}
+                basemap={basemap}
                 onSelectMarker={handleSelectItem}
               />
             </div>

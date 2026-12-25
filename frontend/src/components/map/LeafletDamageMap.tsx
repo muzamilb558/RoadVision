@@ -8,14 +8,18 @@ import { resolveAssetUrl } from "@/services/api";
 import type { GeoInspectionItem } from "@/types/api";
 import { formatShortDate, getModeBadgeLabel } from "@/utils/formatting";
 
+export type MapBasemap = "carto" | "osm";
+export const BASEMAP_STORAGE_KEY = "roadvision-basemap";
+
 interface LeafletDamageMapProps {
   items: GeoInspectionItem[];
   focusedId: string | null;
+  basemap: MapBasemap;
   onSelectMarker: (id: string) => void;
 }
 
 const CARTO_API_KEY = (import.meta.env.VITE_CARTO_API_KEY ?? "").trim();
-const USE_CARTO = CARTO_API_KEY.length > 0;
+export const HAS_CARTO_KEY = CARTO_API_KEY.length > 0;
 
 const DARK_TILES = `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`;
 const LIGHT_TILES = `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`;
@@ -126,11 +130,14 @@ function buildPopupContent(item: GeoInspectionItem, navigate: ReturnType<typeof 
 export function LeafletDamageMap({
   items,
   focusedId,
+  basemap,
   onSelectMarker,
 }: LeafletDamageMapProps) {
+  const activeBasemap: MapBasemap = basemap === "carto" && HAS_CARTO_KEY ? "carto" : "osm";
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const activeLayerKeyRef = useRef<string | null>(null);
   const markersRef = useRef<Map<string, L.Marker>>(new Map());
   const focusedIdRef = useRef<string | null>(focusedId);
   const navigate = useNavigate();
@@ -183,16 +190,19 @@ export function LeafletDamageMap({
       resizeObserver.disconnect();
       markersMap.clear();
       tileLayerRef.current = null;
+      activeLayerKeyRef.current = null;
       map.remove();
       mapRef.current = null;
     };
   }, []);
 
-  // Mount zero-key OSM once (CSS handles dark mode) or swap CARTO layers on theme switch.
+  // Swap basemap layer cleanly without touching zoom, center, or markers.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (!USE_CARTO && tileLayerRef.current) return;
+
+    const layerKey = activeBasemap === "carto" ? `carto-${htmlTheme}` : "osm";
+    if (activeLayerKeyRef.current === layerKey && tileLayerRef.current) return;
 
     setTilesFailed(false);
     if (tileLayerRef.current) {
@@ -200,16 +210,17 @@ export function LeafletDamageMap({
       tileLayerRef.current = null;
     }
 
-    const layer = USE_CARTO
-      ? L.tileLayer(htmlTheme === "light" ? LIGHT_TILES : DARK_TILES, {
-          attribution: CARTO_ATTR,
-          subdomains: "abcd",
-          maxZoom: 19,
-        })
-      : L.tileLayer(OSM_TILES, {
-          attribution: OSM_ATTR,
-          maxZoom: 19,
-        });
+    const layer =
+      activeBasemap === "carto"
+        ? L.tileLayer(htmlTheme === "light" ? LIGHT_TILES : DARK_TILES, {
+            attribution: CARTO_ATTR,
+            subdomains: "abcd",
+            maxZoom: 19,
+          })
+        : L.tileLayer(OSM_TILES, {
+            attribution: OSM_ATTR,
+            maxZoom: 19,
+          });
 
     let errCount = 0;
     layer.on("tileerror", () => {
@@ -224,7 +235,8 @@ export function LeafletDamageMap({
 
     layer.addTo(map);
     tileLayerRef.current = layer;
-  }, [htmlTheme]);
+    activeLayerKeyRef.current = layerKey;
+  }, [activeBasemap, htmlTheme]);
 
   // Create markers only when `items` changes — NEVER tear them down on focus selection.
   useEffect(() => {
@@ -308,10 +320,15 @@ export function LeafletDamageMap({
   }, [focusedId, items]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-xl border border-border bg-background">
+    <div
+      className={cn(
+        "relative h-full w-full overflow-hidden rounded-xl border border-border bg-background",
+        activeBasemap === "osm" && "rv-osm-tiles",
+      )}
+    >
       <div
         ref={containerRef}
-        className={cn("h-full min-h-[380px] w-full", !USE_CARTO && "rv-osm-tiles")}
+        className="h-full min-h-[380px] w-full"
         aria-label="Interactive road damage GIS map"
       />
       {tilesFailed ? (
