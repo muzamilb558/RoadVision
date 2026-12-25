@@ -126,14 +126,12 @@ export function AnimatedNumber({
   useEffect(() => {
     if (prefersReduced || durationMs <= 0) {
       prevValueRef.current = value;
-      setDisplayValue(value);
       return;
     }
 
     const from = prevValueRef.current;
     const to = value;
     if (from === to) {
-      setDisplayValue(to);
       return;
     }
 
@@ -161,8 +159,9 @@ export function AnimatedNumber({
     };
   }, [value, durationMs, prefersReduced]);
 
+  const effectiveValue = prefersReduced || durationMs <= 0 ? value : displayValue;
   const formatted =
-    decimals > 0 ? displayValue.toFixed(decimals) : Math.round(displayValue).toLocaleString();
+    decimals > 0 ? effectiveValue.toFixed(decimals) : Math.round(effectiveValue).toLocaleString();
 
   return <span className={cn("tabular-nums", className)}>{formatted}</span>;
 }

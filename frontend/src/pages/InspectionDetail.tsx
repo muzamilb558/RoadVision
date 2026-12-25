@@ -62,16 +62,21 @@ export function InspectionDetail() {
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    fetchInspectionById(id, controller.signal)
-      .then((res) => setDetail(res))
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Failed to load inspection report.");
-      })
-      .finally(() => setLoading(false));
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      fetchInspectionById(id, controller.signal)
+        .then((res) => setDetail(res))
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(err instanceof Error ? err.message : "Failed to load inspection report.");
+        })
+        .finally(() => setLoading(false));
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [id]);
 
   const handleDelete = async () => {

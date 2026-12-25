@@ -140,17 +140,22 @@ export function SeverityPrioritization() {
   const activeSummary = activeIndex >= 0 ? filteredInspections[activeIndex] : null;
 
   useEffect(() => {
-    if (!activeSummary) {
-      setDetail(null);
-      return;
-    }
     const controller = new AbortController();
-    setLoadingDetail(true);
-    fetchInspectionById(activeSummary.id, controller.signal)
-      .then((res) => setDetail(res))
-      .catch(() => setDetail(null))
-      .finally(() => setLoadingDetail(false));
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      if (!activeSummary) {
+        setDetail(null);
+        return;
+      }
+      setLoadingDetail(true);
+      fetchInspectionById(activeSummary.id, controller.signal)
+        .then((res) => setDetail(res))
+        .catch(() => setDetail(null))
+        .finally(() => setLoadingDetail(false));
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [activeSummary]);
 
   const isCloudSelected = detail?.severity_status === "not_assessed_experimental";

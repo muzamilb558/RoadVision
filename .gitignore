@@ -61,3 +61,6 @@ outputs/model_experiments/road_damage_det/comparisons/*.png
 Thumbs.db
 .vscode/
 .idea/
+
+# Local viva drag-and-drop demo images (copied from non-holdout validation split)
+/demo_samples/

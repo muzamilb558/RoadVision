@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
@@ -32,18 +32,24 @@ export function CloudConsentDialog({
   onCancel,
   onConfirm,
 }: CloudConsentDialogProps) {
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [acknowledgedFor, setAcknowledgedFor] = useState<string | null>(null);
+  const sessionKey = open ? `${fileName}:${fileSizeBytes}:${modelId}` : null;
+  const acknowledged = sessionKey !== null && acknowledgedFor === sessionKey;
 
-  useEffect(() => {
-    if (open) {
-      setAcknowledged(false);
-    }
-  }, [open, fileName]);
+  const handleCancel = () => {
+    setAcknowledgedFor(null);
+    onCancel();
+  };
+
+  const handleConfirm = () => {
+    setAcknowledgedFor(null);
+    onConfirm();
+  };
 
   return (
     <ModalDialog
       open={open}
-      onClose={onCancel}
+      onClose={handleCancel}
       ariaLabelledBy="cloud-consent-title"
       backdropClassName="bg-black/80"
       className="w-full max-w-lg rounded-xl border border-border bg-card shadow-2xl"
@@ -67,7 +73,7 @@ export function CloudConsentDialog({
           variant="ghost"
           size="icon"
           className="shrink-0"
-          onClick={onCancel}
+          onClick={handleCancel}
           aria-label="Cancel external upload"
         >
           <HugeiconsIcon icon={Cancel01Icon} size={18} />
@@ -119,7 +125,7 @@ export function CloudConsentDialog({
           <input
             type="checkbox"
             checked={acknowledged}
-            onChange={(e) => setAcknowledged(e.target.checked)}
+            onChange={(e) => setAcknowledgedFor(e.target.checked ? sessionKey : null)}
             className="mt-0.5 size-4 shrink-0 rounded accent-primary"
           />
           <span>
@@ -130,14 +136,14 @@ export function CloudConsentDialog({
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border px-5 py-3.5">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={handleCancel}>
           Cancel
         </Button>
         <Button
           type="button"
           variant="sage"
           disabled={!acknowledged}
-          onClick={onConfirm}
+          onClick={handleConfirm}
         >
           <HugeiconsIcon icon={CloudUploadIcon} size={16} />
           Confirm &amp; Upload to Cloud

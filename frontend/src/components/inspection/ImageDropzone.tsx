@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -80,12 +80,9 @@ export function ImageDropzone({
 }: ImageDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [previewError, setPreviewError] = useState(false);
+  const [errorUrl, setErrorUrl] = useState<string | null>(null);
+  const previewError = Boolean(selected?.previewUrl && errorUrl === selected.previewUrl);
   const prefersReduced = useReducedMotion();
-
-  useEffect(() => {
-    setPreviewError(false);
-  }, [selected?.previewUrl]);
 
   const handleCandidateList = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -210,7 +207,7 @@ export function ImageDropzone({
               <img
                 src={selected.previewUrl}
                 alt={`Selected road photo ${selected.file.name}`}
-                onError={() => setPreviewError(true)}
+                onError={() => setErrorUrl(selected.previewUrl)}
                 className="h-full w-full object-cover"
               />
             )}

@@ -60,39 +60,44 @@ export function DetectionResults() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
     const parsedMinConf =
       minConf.trim() !== "" && !Number.isNaN(Number(minConf))
         ? Math.min(1, Math.max(0, Number(minConf)))
         : undefined;
 
-    fetchDetections({
-      page,
-      page_size: 20,
-      inspection_mode: modeFilter,
-      class_name: classFilter || undefined,
-      date_from: dateFrom || undefined,
-      date_to: dateTo || undefined,
-      min_conf: parsedMinConf,
-      search: search.trim() || undefined,
-      signal: controller.signal,
-    })
-      .then((res) => {
-        setData(res);
-        setSelectedRow((current) =>
-          current && res.items.some((r) => r.id === current.id)
-            ? current
-            : (res.items[0] ?? null),
-        );
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      fetchDetections({
+        page,
+        page_size: 20,
+        inspection_mode: modeFilter,
+        class_name: classFilter || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        min_conf: parsedMinConf,
+        search: search.trim() || undefined,
+        signal: controller.signal,
       })
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Failed to load detections.");
-      })
-      .finally(() => setLoading(false));
+        .then((res) => {
+          setData(res);
+          setSelectedRow((current) =>
+            current && res.items.some((r) => r.id === current.id)
+              ? current
+              : (res.items[0] ?? null),
+          );
+        })
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(err instanceof Error ? err.message : "Failed to load detections.");
+        })
+        .finally(() => setLoading(false));
+    }, 0);
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [page, modeFilter, classFilter, dateFrom, dateTo, minConf, search, historyRevision]);
 
   const resetFilters = () => {

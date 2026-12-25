@@ -125,13 +125,14 @@ export function LeafletDamageMap({
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersRef = useRef<Map<string, L.Marker>>(new Map());
   const focusedIdRef = useRef<string | null>(focusedId);
-  focusedIdRef.current = focusedId;
-
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
-  navigateRef.current = navigate;
   const onSelectMarkerRef = useRef(onSelectMarker);
-  onSelectMarkerRef.current = onSelectMarker;
+  useEffect(() => {
+    focusedIdRef.current = focusedId;
+    navigateRef.current = navigate;
+    onSelectMarkerRef.current = onSelectMarker;
+  });
   const { theme } = useTheme();
   const [tilesFailed, setTilesFailed] = useState(false);
 
@@ -169,9 +170,10 @@ export function LeafletDamageMap({
     });
     resizeObserver.observe(el);
 
+    const markersMap = markersRef.current;
     return () => {
       resizeObserver.disconnect();
-      markersRef.current.clear();
+      markersMap.clear();
       tileLayerRef.current = null;
       map.remove();
       mapRef.current = null;

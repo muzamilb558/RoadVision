@@ -106,9 +106,14 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadHistory(controller.signal);
-    void refreshCloudStatus(controller.signal);
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      void loadHistory(controller.signal);
+      void refreshCloudStatus(controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [loadHistory, refreshCloudStatus]);
 
   const value = useMemo<InspectionContextValue>(

@@ -38,13 +38,16 @@ export function useHealth(): UseHealthResult {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchStatus(controller.signal);
+    const initTimer = window.setTimeout(() => {
+      void fetchStatus(controller.signal);
+    }, 0);
 
     const timer = window.setInterval(() => {
       void fetchStatus();
     }, POLL_INTERVAL_MS);
 
     return () => {
+      window.clearTimeout(initTimer);
       controller.abort();
       window.clearInterval(timer);
     };

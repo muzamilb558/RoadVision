@@ -64,28 +64,33 @@ export function InspectionReports() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    fetchInspections({
-      page,
-      page_size: 15,
-      inspection_mode: modeFilter === "local" ? undefined : modeFilter,
-      model_provider: modeFilter === "local" ? "local_yolo" : undefined,
-      status: statusFilter,
-      date_from: dateFrom || undefined,
-      date_to: dateTo || undefined,
-      search: search.trim() || undefined,
-      sort,
-      signal: controller.signal,
-    })
-      .then((res) => setData(res))
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Failed to load inspection reports.");
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      fetchInspections({
+        page,
+        page_size: 15,
+        inspection_mode: modeFilter === "local" ? undefined : modeFilter,
+        model_provider: modeFilter === "local" ? "local_yolo" : undefined,
+        status: statusFilter,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        search: search.trim() || undefined,
+        sort,
+        signal: controller.signal,
       })
-      .finally(() => setLoading(false));
+        .then((res) => setData(res))
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(err instanceof Error ? err.message : "Failed to load inspection reports.");
+        })
+        .finally(() => setLoading(false));
+    }, 0);
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [page, modeFilter, statusFilter, dateFrom, dateTo, search, sort, historyRevision]);
 
   const handleConfirmDelete = async () => {

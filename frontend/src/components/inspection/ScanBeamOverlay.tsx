@@ -63,13 +63,13 @@ export function ScanBeamOverlay({
 
   useEffect(() => {
     if (!active) {
-      setStepIdx(0);
       return;
     }
-    setStepIdx(0);
+    const t0 = window.setTimeout(() => setStepIdx(0), 0);
     const t1 = window.setTimeout(() => setStepIdx(1), 650);
     const t2 = window.setTimeout(() => setStepIdx(2), 1850);
     return () => {
+      window.clearTimeout(t0);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };

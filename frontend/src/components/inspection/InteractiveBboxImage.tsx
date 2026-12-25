@@ -114,7 +114,7 @@ export interface LabelLayout {
   lh: number;
 }
 
-function computeLabelLayouts(
+export function computeLabelLayouts(
   detections: OverlayDetection[],
   imageWidth: number,
   imageHeight: number,
@@ -175,7 +175,6 @@ function computeLabelLayouts(
       }
       if (score === 0) {
         bestRect = rect;
-        bestScore = 0;
         break;
       }
       if (score < bestScore) {

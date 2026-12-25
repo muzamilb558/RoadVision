@@ -65,16 +65,22 @@ export function DamageMap() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadGeo(controller.signal);
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      void loadGeo(controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [loadGeo, historyRevision]);
 
-  useEffect(() => {
-    const paramFocus = searchParams.get("focus");
-    if (paramFocus && items.some((i) => i.id === paramFocus)) {
-      setFocusedId(paramFocus);
-    }
-  }, [searchParams, items]);
+  const paramFocus = searchParams.get("focus");
+  const effectiveFocusedId =
+    focusedId && items.some((i) => i.id === focusedId)
+      ? focusedId
+      : paramFocus && items.some((i) => i.id === paramFocus)
+        ? paramFocus
+        : null;
 
   const filteredItems = useMemo(() => {
     if (filter === "all") return items;
@@ -223,7 +229,7 @@ export function DamageMap() {
             <div className="h-[460px] w-full lg:h-[560px]">
               <LeafletDamageMap
                 items={filteredItems}
-                focusedId={focusedId}
+                focusedId={effectiveFocusedId}
                 onSelectMarker={handleSelectItem}
               />
             </div>
@@ -249,7 +255,7 @@ export function DamageMap() {
                 <ul className="flex flex-col gap-2">
                   {filteredItems.map((item) => {
                     const isCloud = item.inspection_mode === "experimental_cloud";
-                    const active = focusedId === item.id;
+                    const active = effectiveFocusedId === item.id;
                     return (
                       <li key={item.id}>
                         <button
