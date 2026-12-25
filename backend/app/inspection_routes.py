@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from .inspection_schemas import (
     DeleteInspectionResponse,
     DetectionListResponse,
+    GeoInspectionListResponse,
     InspectionListResponse,
     OverviewSummaryResponse,
     UnifiedInspectionDetail,
@@ -52,7 +53,7 @@ def list_detections(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=200),
     model_id: Optional[str] = Query(default=None),
-    inspection_mode: Optional[Literal["standard", "experimental_cloud"]] = Query(default=None),
+    inspection_mode: Optional[Literal["standard", "local_closeup", "experimental_cloud"]] = Query(default=None),
     class_name: Optional[str] = Query(default=None),
     date_from: Optional[str] = Query(default=None),
     date_to: Optional[str] = Query(default=None),
@@ -84,7 +85,7 @@ def list_inspections(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     model_id: Optional[str] = Query(default=None),
-    inspection_mode: Optional[Literal["standard", "experimental_cloud"]] = Query(default=None),
+    inspection_mode: Optional[Literal["standard", "local_closeup", "experimental_cloud"]] = Query(default=None),
     model_provider: Optional[str] = Query(default=None),
     status: Optional[Literal["completed", "failed"]] = Query(default=None),
     date_from: Optional[str] = Query(default=None),
@@ -115,7 +116,7 @@ def list_inspections(
 )
 def export_inspections_csv(
     model_id: Optional[str] = Query(default=None),
-    inspection_mode: Optional[Literal["standard", "experimental_cloud"]] = Query(default=None),
+    inspection_mode: Optional[Literal["standard", "local_closeup", "experimental_cloud"]] = Query(default=None),
     model_provider: Optional[str] = Query(default=None),
     status: Optional[Literal["completed", "failed"]] = Query(default=None),
     date_from: Optional[str] = Query(default=None),
@@ -137,6 +138,18 @@ def export_inspections_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get(
+    "/inspections/geo",
+    response_model=GeoInspectionListResponse,
+    summary="List all geolocated inspections for the GIS map",
+)
+def list_geo_inspections(
+    service: InspectionService = Depends(get_inspection_service),
+) -> GeoInspectionListResponse:
+    items = service.repo.list_geo_inspections()
+    return GeoInspectionListResponse(items=items, total=len(items))
 
 
 @router.get(

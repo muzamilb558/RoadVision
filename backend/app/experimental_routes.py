@@ -1,14 +1,15 @@
 """Isolated FastAPI routes for optional experimental cloud-model inspection.
 
-Never invokes the local YOLOv12s `model_manager` or production `severity.py`.
+Never invokes local YOLO `model_manager` or production `severity.py`.
 """
 
 from __future__ import annotations
 
 import logging
-from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from .cloud_providers import (
     CloudDetectionProvider,
@@ -18,7 +19,11 @@ from .cloud_providers import (
 from .cloud_schemas import CloudPredictionResponse, CloudStatusResponse
 from .config import settings
 from .inspection_service import InspectionService, get_inspection_service
-from .preprocessing import ImageValidationError, validate_and_decode_image
+from .preprocessing import (
+    ImageValidationError,
+    validate_and_decode_image,
+    validate_and_normalize_location,
+)
 from .schemas import ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -42,7 +47,7 @@ def close_up_pothole_scan_status(
     "/close-up-pothole-scan",
     response_model=CloudPredictionResponse,
     responses={
-        400: {"model": ErrorResponse, "description": "Empty or corrupted image upload"},
+        400: {"model": ErrorResponse, "description": "Empty, corrupted, or invalid location metadata"},
         413: {"model": ErrorResponse, "description": "Uploaded file exceeds size limit"},
         415: {"model": ErrorResponse, "description": "Unsupported image format"},
         429: {"model": ErrorResponse, "description": "Cloud API rate limit reached"},
@@ -66,9 +71,21 @@ async def run_close_up_pothole_scan(
         le=0.95,
         description="Optional NMS overlap/IoU threshold override (default: 0.45).",
     ),
-    consent_timestamp: str | None = Form(
+    consent_timestamp: Optional[str] = Form(
         default=None,
         description="Optional UTC ISO-8601 timestamp when explicit upload consent was acknowledged.",
+    ),
+    location_name: Optional[str] = Form(
+        default=None,
+        description="Optional human-readable location label (max 120 chars).",
+    ),
+    latitude: Optional[float] = Form(
+        default=None,
+        description="Optional latitude in [-90, 90] (falls back to EXIF GPS if omitted).",
+    ),
+    longitude: Optional[float] = Form(
+        default=None,
+        description="Optional longitude in [-180, 180] (falls back to EXIF GPS if omitted).",
     ),
     provider: CloudDetectionProvider = Depends(get_cloud_provider),
     inspection_service: InspectionService = Depends(get_inspection_service),
@@ -83,10 +100,18 @@ async def run_close_up_pothole_scan(
                 status_code=413,
             )
 
-        decoded = validate_and_decode_image(
+        decoded = await run_in_threadpool(
+            validate_and_decode_image,
             file_bytes=payload,
             filename=file.filename,
             content_type=file.content_type,
+        )
+        clean_loc_name, final_lat, final_lon = validate_and_normalize_location(
+            location_name=location_name,
+            latitude=latitude,
+            longitude=longitude,
+            exif_latitude=decoded.latitude,
+            exif_longitude=decoded.longitude,
         )
     except ImageValidationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -94,35 +119,53 @@ async def run_close_up_pothole_scan(
         await file.close()
 
     try:
-        result = provider.predict(decoded_image=decoded, conf=conf, iou=iou)
+        result = await run_in_threadpool(
+            provider.predict,
+            decoded_image=decoded,
+            conf=conf,
+            iou=iou,
+        )
     except CloudProviderError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except Exception as exc:
-        logger.exception("Experimental cloud scan failed unexpectedly for '%s': %s", decoded.filename, type(exc).__name__)
+        logger.exception(
+            "Experimental cloud scan failed unexpectedly for '%s': %s",
+            decoded.filename,
+            type(exc).__name__,
+        )
         raise HTTPException(
             status_code=500,
             detail="Experimental cloud scan failed unexpectedly.",
         ) from exc
 
     try:
-        ann_name = Path(result["annotated_image_url"]).name
-        provider_out = getattr(provider, "_output_dir", None) or settings.output_dir
-        annotated_bytes = (Path(provider_out) / ann_name).read_bytes()
-        saved = inspection_service.save_cloud_inspection(
+        annotated_bytes = result.pop("annotated_bytes", b"")
+        saved = await run_in_threadpool(
+            inspection_service.save_cloud_inspection,
             decoded_image=decoded,
             original_bytes=payload,
             annotated_bytes=annotated_bytes,
             cloud_result=result,
             cloud_consent_timestamp=consent_timestamp,
+            latitude=final_lat,
+            longitude=final_lon,
+            location_name=clean_loc_name,
         )
         result["inspection_id"] = saved["id"]
         result["original_image_url"] = saved["original_image_url"]
-        # Preserve legacy `/outputs/cloud_...` annotated_image_url for strict backward compatibility.
+        result["annotated_image_url"] = saved["annotated_image_url"]
         result["persistent_annotated_image_url"] = saved["annotated_image_url"]
         result["report_url"] = saved["report_url"]
         result["cloud_consent_timestamp"] = saved["cloud_consent_timestamp"]
+        result["latitude"] = saved["latitude"]
+        result["longitude"] = saved["longitude"]
+        result["location_name"] = saved["location_name"]
     except Exception as exc:
-        logger.exception("Failed to persist cloud inspection for '%s': %s", decoded.filename, type(exc).__name__)
+        logger.exception(
+            "Failed to persist cloud inspection for '%s': %s",
+            decoded.filename,
+            type(exc).__name__,
+        )
         raise HTTPException(
             status_code=500,
             detail="Cloud inference succeeded, but saving the inspection record failed.",

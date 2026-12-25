@@ -1,13 +1,14 @@
-"""Automated mocked tests for the Phase 5B experimental cloud-inspection endpoint.
+"""Automated mocked tests for the experimental cloud-inspection endpoint.
 
 Zero live Roboflow requests are made — every HTTP call is mocked via `httpx.MockTransport`.
 """
 
 from __future__ import annotations
 
+import base64
 import io
 from pathlib import Path
-from typing import Any, Callable, Iterator, List
+from typing import Any, Callable, Iterator
 from unittest.mock import patch
 
 import httpx
@@ -22,13 +23,16 @@ from app.cloud_providers import (
     get_cloud_provider,
     validate_roboflow_payload,
 )
-from app.config import settings
 from app.main import app
 
 FAKE_SECRET_KEY = "rf_test_DO_NOT_LEAK_9f8e7d6c"
 
 
-def _make_jpeg_bytes(width: int = 320, height: int = 240, color: tuple[int, int, int] = (90, 90, 95)) -> bytes:
+def _make_jpeg_bytes(
+    width: int = 320,
+    height: int = 240,
+    color: tuple[int, int, int] = (90, 90, 95),
+) -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", (width, height), color).save(buf, format="JPEG", quality=90)
     return buf.getvalue()
@@ -51,23 +55,21 @@ def _make_mock_provider(
     provider = RoboflowServerlessProvider(
         config=cfg,
         api_key_getter=lambda: api_key,
-        client_factory=lambda timeout: httpx.Client(transport=transport, timeout=timeout, follow_redirects=False),
+        client_factory=lambda timeout: httpx.Client(
+            transport=transport, timeout=timeout, follow_redirects=False
+        ),
         output_dir=output_dir,
     )
     return provider, state
 
 
 @pytest.fixture
-def cleanup_outputs() -> Iterator[None]:
-    before = set(settings.output_dir.glob("*")) if settings.output_dir.exists() else set()
+def cleanup_provider() -> Iterator[None]:
     yield
-    after = set(settings.output_dir.glob("*")) if settings.output_dir.exists() else set()
-    for path in after - before:
-        path.unlink(missing_ok=True)
     app.dependency_overrides.pop(get_cloud_provider, None)
 
 
-def test_cloud_status_endpoint_never_leaks_secret(cleanup_outputs: None) -> None:
+def test_cloud_status_endpoint_never_leaks_secret(cleanup_provider: None) -> None:
     provider, state = _make_mock_provider(lambda _req: httpx.Response(200, json={"predictions": []}))
     app.dependency_overrides[get_cloud_provider] = lambda: provider
     client = TestClient(app)
@@ -86,7 +88,7 @@ def test_cloud_status_endpoint_never_leaks_secret(cleanup_outputs: None) -> None
     assert state["calls"] == 0
 
 
-def test_cloud_scan_valid_response_and_header_auth(cleanup_outputs: None) -> None:
+def test_cloud_scan_valid_response_and_header_auth(cleanup_provider: None) -> None:
     payload = {
         "inference_id": "test-inf-1",
         "time": 0.0114,
@@ -117,6 +119,12 @@ def test_cloud_scan_valid_response_and_header_auth(cleanup_outputs: None) -> Non
     assert sent_req.url.params.get("confidence") == "0.25"
     assert sent_req.url.params.get("overlap") == "0.45"
 
+    # Images <= 1280 px must NOT be resized.
+    decoded_sent = base64.b64decode(sent_req.content)
+    with Image.open(io.BytesIO(decoded_sent)) as sent_img:
+        assert sent_img.format == "JPEG"
+        assert sent_img.size == (960, 540)
+
     data = resp.json()
     assert data["status"] == "success"
     assert data["experimental"] is True
@@ -134,9 +142,10 @@ def test_cloud_scan_valid_response_and_header_auth(cleanup_outputs: None) -> Non
     assert data["detections"][0]["bbox_xyxy"] == [101, 104, 699, 377]
     assert FAKE_SECRET_KEY not in resp.text
 
-    # Confirm annotated output JPEG is accessible and prefixed cleanly.
+    # Confirm persistent annotated output JPEG serves at original resolution.
     annotated_url = data["annotated_image_url"]
-    assert annotated_url.startswith("/outputs/cloud_")
+    assert annotated_url.startswith("/api/inspections/")
+    assert annotated_url == data["persistent_annotated_image_url"]
     img_resp = client.get(annotated_url)
     assert img_resp.status_code == 200
     with Image.open(io.BytesIO(img_resp.content)) as annotated:
@@ -144,7 +153,51 @@ def test_cloud_scan_valid_response_and_header_auth(cleanup_outputs: None) -> Non
         assert annotated.size == (960, 540)
 
 
-def test_cloud_scan_empty_detections(cleanup_outputs: None) -> None:
+def test_cloud_scan_downscales_large_image_and_rescales_bboxes(cleanup_provider: None) -> None:
+    # Outbound image is 2560x1920 -> downscaled 2x to 1280x960.
+    # Returning box center (640, 480) w=200 h=100 in 1280x960 coords must map to
+    # [1080, 860, 1480, 1060] in original 2560x1920 space.
+    # A box extending past the downscaled edge must clamp to [0..2560, 0..1920].
+    payload = {
+        "time": 0.015,
+        "predictions": [
+            {"x": 640.0, "y": 480.0, "width": 200.0, "height": 100.0, "confidence": 0.91, "class": "pothole", "class_id": 4},
+            {"x": 1275.0, "y": 955.0, "width": 60.0, "height": 40.0, "confidence": 0.62, "class": "rutting", "class_id": 5},
+        ],
+    }
+    provider, state = _make_mock_provider(lambda _req: httpx.Response(200, json=payload))
+    app.dependency_overrides[get_cloud_provider] = lambda: provider
+    client = TestClient(app)
+
+    big_bytes = _make_jpeg_bytes(2560, 1920)
+    resp = client.post(
+        "/api/experiments/close-up-pothole-scan",
+        files={"file": ("big_4k.jpg", big_bytes, "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    assert state["calls"] == 1
+
+    # Verify outbound payload was downscaled to longest edge 1280 px.
+    sent_req: httpx.Request = state["requests"][0]
+    sent_jpeg = base64.b64decode(sent_req.content)
+    with Image.open(io.BytesIO(sent_jpeg)) as sent_img:
+        assert sent_img.format == "JPEG"
+        assert sent_img.size == (1280, 960)
+
+    body = resp.json()
+    assert body["image_width"] == 2560
+    assert body["image_height"] == 1920
+    assert body["detections"][0]["bbox_xyxy"] == [1080, 860, 1480, 1060]
+    assert body["detections"][1]["bbox_xyxy"] == [2490, 1870, 2560, 1920]
+
+    # Saved annotated image stays at original 2560x1920 resolution.
+    ann = client.get(body["annotated_image_url"])
+    assert ann.status_code == 200
+    with Image.open(io.BytesIO(ann.content)) as ann_img:
+        assert ann_img.size == (2560, 1920)
+
+
+def test_cloud_scan_empty_detections(cleanup_provider: None) -> None:
     provider, state = _make_mock_provider(
         lambda _req: httpx.Response(200, json={"time": 0.008, "predictions": []})
     )
@@ -161,37 +214,30 @@ def test_cloud_scan_empty_detections(cleanup_outputs: None) -> None:
     assert data["total_detections"] == 0
     assert data["detections"] == []
     assert data["inference_time_ms"] == 8.0
-    assert data["annotated_image_url"].startswith("/outputs/cloud_")
+    assert data["annotated_image_url"].startswith("/api/inspections/")
 
 
-def test_cloud_scan_invalid_uploads_rejected_before_cloud_call(cleanup_outputs: None) -> None:
+def test_cloud_scan_invalid_uploads_rejected_before_cloud_call(cleanup_provider: None) -> None:
     provider, state = _make_mock_provider(lambda _req: httpx.Response(200, json={"predictions": []}))
     app.dependency_overrides[get_cloud_provider] = lambda: provider
     client = TestClient(app)
 
-    r_empty = client.post(
+    assert client.post(
         "/api/experiments/close-up-pothole-scan",
         files={"file": ("empty.jpg", b"", "image/jpeg")},
-    )
-    assert r_empty.status_code == 400
-
-    r_corrupt = client.post(
+    ).status_code == 400
+    assert client.post(
         "/api/experiments/close-up-pothole-scan",
         files={"file": ("bad.jpg", b"not-a-valid-image", "image/jpeg")},
-    )
-    assert r_corrupt.status_code == 400
-
-    r_ext = client.post(
+    ).status_code == 400
+    assert client.post(
         "/api/experiments/close-up-pothole-scan",
         files={"file": ("notes.txt", b"hello world", "text/plain")},
-    )
-    assert r_ext.status_code == 415
-
-    # Invalid uploads must NEVER trigger an external API request.
+    ).status_code == 415
     assert state["calls"] == 0
 
 
-def test_cloud_scan_missing_api_key_returns_503(cleanup_outputs: None) -> None:
+def test_cloud_scan_missing_api_key_returns_503(cleanup_provider: None) -> None:
     provider, state = _make_mock_provider(
         lambda _req: httpx.Response(200, json={"predictions": []}),
         api_key=None,
@@ -199,10 +245,7 @@ def test_cloud_scan_missing_api_key_returns_503(cleanup_outputs: None) -> None:
     app.dependency_overrides[get_cloud_provider] = lambda: provider
     client = TestClient(app)
 
-    status_resp = client.get("/api/experiments/close-up-pothole-scan/status")
-    assert status_resp.status_code == 200
-    assert status_resp.json()["configured"] is False
-
+    assert client.get("/api/experiments/close-up-pothole-scan/status").json()["configured"] is False
     resp = client.post(
         "/api/experiments/close-up-pothole-scan",
         files={"file": ("road.jpg", _make_jpeg_bytes(), "image/jpeg")},
@@ -212,7 +255,7 @@ def test_cloud_scan_missing_api_key_returns_503(cleanup_outputs: None) -> None:
     assert state["calls"] == 0
 
 
-def test_cloud_scan_timeout_returns_504_without_retries(cleanup_outputs: None) -> None:
+def test_cloud_scan_timeout_returns_504_without_retries(cleanup_provider: None) -> None:
     def raise_timeout(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout(f"timeout reaching {request.url}", request=request)
 
@@ -231,7 +274,7 @@ def test_cloud_scan_timeout_returns_504_without_retries(cleanup_outputs: None) -
 
 
 @pytest.mark.parametrize("status_code", [401, 403])
-def test_cloud_scan_auth_failure_redacts_secret(cleanup_outputs: None, status_code: int) -> None:
+def test_cloud_scan_auth_failure_redacts_secret(cleanup_provider: None, status_code: int) -> None:
     provider, state = _make_mock_provider(
         lambda _req: httpx.Response(status_code, json={"message": f"bad key {FAKE_SECRET_KEY}"})
     )
@@ -248,8 +291,10 @@ def test_cloud_scan_auth_failure_redacts_secret(cleanup_outputs: None, status_co
     assert state["calls"] == 1
 
 
-def test_cloud_scan_rate_limit_returns_429(cleanup_outputs: None) -> None:
-    provider, state = _make_mock_provider(lambda _req: httpx.Response(429, json={"message": "quota exceeded"}))
+def test_cloud_scan_rate_limit_returns_429(cleanup_provider: None) -> None:
+    provider, state = _make_mock_provider(
+        lambda _req: httpx.Response(429, json={"message": "quota exceeded"})
+    )
     app.dependency_overrides[get_cloud_provider] = lambda: provider
     client = TestClient(app)
 
@@ -274,7 +319,7 @@ def test_cloud_scan_rate_limit_returns_429(cleanup_outputs: None) -> None:
     ],
 )
 def test_cloud_scan_unexpected_response_structure_returns_502(
-    cleanup_outputs: None, bad_body: bytes
+    cleanup_provider: None, bad_body: bytes
 ) -> None:
     provider, state = _make_mock_provider(
         lambda _req: httpx.Response(200, content=bad_body, headers={"content-type": "application/json"})
@@ -290,8 +335,7 @@ def test_cloud_scan_unexpected_response_structure_returns_502(
     assert state["calls"] == 1
 
 
-def test_bbox_normalization_clamps_out_of_bounds_and_preserves_labels(cleanup_outputs: None) -> None:
-    # Center-based boxes extending past edges of 300x200 image.
+def test_bbox_normalization_clamps_out_of_bounds_and_preserves_labels(cleanup_provider: None) -> None:
     payload = {
         "predictions": [
             {"x": 10.0, "y": 5.0, "width": 60.0, "height": 40.0, "confidence": 0.72, "class": "edge cracking", "class_id": 1},
@@ -333,7 +377,7 @@ def test_validate_roboflow_payload_rejects_boolean_class_id() -> None:
         )
 
 
-def test_cloud_and_local_pipelines_never_merge(cleanup_outputs: None) -> None:
+def test_cloud_and_local_pipelines_never_merge(cleanup_provider: None) -> None:
     provider, state = _make_mock_provider(
         lambda _req: httpx.Response(
             200,
@@ -349,6 +393,7 @@ def test_cloud_and_local_pipelines_never_merge(cleanup_outputs: None) -> None:
 
     with (
         patch("app.model_loader.model_manager.predict", side_effect=AssertionError("local model must not run")),
+        patch("app.model_loader.model_manager.predict_timed", side_effect=AssertionError("local model must not run")),
         patch("app.severity.calculate_priority", side_effect=AssertionError("severity engine must not run")),
     ):
         resp = client.post(

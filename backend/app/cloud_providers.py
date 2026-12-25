@@ -18,28 +18,28 @@ import sys
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Tuple
 
 import cv2
 import httpx
 
 from .cloud_config import CloudSettings, cloud_settings
-from .config import PROJECT_ROOT, settings
-from .preprocessing import DecodedImage, sanitize_filename_stem, save_annotated_image
+from .config import PROJECT_ROOT
+from .preprocessing import DecodedImage, encode_bgr_to_jpeg_bytes
 
 # Ensure PROJECT_ROOT is importable whether started via `uvicorn --app-dir backend` or `PYTHONPATH=backend`.
 _PROJECT_ROOT_STR = str(PROJECT_ROOT)
 if _PROJECT_ROOT_STR not in sys.path:
     sys.path.append(_PROJECT_ROOT_STR)
 
-from backend.model_experiments.road_damage_det.normalize_results import (
+from tools.experiments.road_damage_det.normalize_results import (
     normalize_roboflow_prediction,
 )
-from backend.model_experiments.road_damage_det.roboflow_client import (
+from tools.experiments.road_damage_det.roboflow_client import (
     _load_dotenv_if_present,
     _redact_secrets,
 )
-from backend.model_experiments.road_damage_det.visualize import draw_detections
+from tools.experiments.road_damage_det.visualize import draw_detections
 
 
 class CloudProviderError(RuntimeError):
@@ -169,12 +169,54 @@ def _extract_inference_time_ms(raw_payload: Dict[str, Any]) -> float | None:
     return None
 
 
-def _encode_image_base64_jpeg(decoded_image: DecodedImage) -> bytes:
-    """Encode an already-validated BGR image in memory as base64 JPEG (no temp files)."""
-    ok, buffer = cv2.imencode(".jpg", decoded_image.image_bgr, [cv2.IMWRITE_JPEG_QUALITY, 92])
+def _encode_image_base64_jpeg(
+    decoded_image: DecodedImage,
+    max_edge: int = 1280,
+    quality: int = 90,
+) -> Tuple[bytes, float, float]:
+    """Downscale outbound cloud copy to `max_edge` (JPEG q=90) and return `(b64, scale_x, scale_y)`."""
+    h, w = decoded_image.image_bgr.shape[:2]
+    longest = max(w, h)
+    if max_edge > 0 and longest > max_edge:
+        ratio = max_edge / float(longest)
+        new_w = max(1, int(round(w * ratio)))
+        new_h = max(1, int(round(h * ratio)))
+        upload_bgr = cv2.resize(
+            decoded_image.image_bgr, (new_w, new_h), interpolation=cv2.INTER_AREA
+        )
+        scale_x = float(w) / float(new_w)
+        scale_y = float(h) / float(new_h)
+    else:
+        upload_bgr = decoded_image.image_bgr
+        scale_x = 1.0
+        scale_y = 1.0
+
+    ok, buffer = cv2.imencode(".jpg", upload_bgr, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])
     if not ok:
         raise CloudUpstreamError("Failed to encode image bytes for cloud upload.")
-    return base64.b64encode(buffer.tobytes())
+    return base64.b64encode(buffer.tobytes()), scale_x, scale_y
+
+
+def _rescale_predictions_payload(
+    raw_payload: Dict[str, Any],
+    scale_x: float,
+    scale_y: float,
+) -> Dict[str, Any]:
+    """Scale center-based Roboflow predictions back to original `(W, H)` pixel coordinates."""
+    if scale_x == 1.0 and scale_y == 1.0:
+        return raw_payload
+    scaled_preds = []
+    for pred in raw_payload.get("predictions", []) or []:
+        scaled_preds.append(
+            {
+                **pred,
+                "x": float(pred["x"]) * scale_x,
+                "y": float(pred["y"]) * scale_y,
+                "width": float(pred["width"]) * scale_x,
+                "height": float(pred["height"]) * scale_y,
+            }
+        )
+    return {**raw_payload, "predictions": scaled_preds}
 
 
 class RoboflowServerlessProvider(CloudDetectionProvider):
@@ -251,7 +293,11 @@ class RoboflowServerlessProvider(CloudDetectionProvider):
         conf_val = self._config.default_conf if conf is None else float(conf)
         iou_val = self._config.default_iou if iou is None else float(iou)
         url = self._endpoint_url()
-        body_b64 = _encode_image_base64_jpeg(decoded_image)
+        body_b64, scale_x, scale_y = _encode_image_base64_jpeg(
+            decoded_image,
+            max_edge=self._config.max_image_edge,
+            quality=self._config.jpeg_quality,
+        )
 
         # Matches `inference-sdk==1.11.0` V0 wire contract with `api_key_transport="header"`.
         headers = {
@@ -297,20 +343,16 @@ class RoboflowServerlessProvider(CloudDetectionProvider):
         safe_payload = _redact_secrets(raw_json, api_key)
         validate_roboflow_payload(safe_payload)
 
+        rescaled_payload = _rescale_predictions_payload(safe_payload, scale_x, scale_y)
         normalized_internal = normalize_roboflow_prediction(
-            raw_response=safe_payload,
+            raw_response=rescaled_payload,
             image_width=decoded_image.width,
             image_height=decoded_image.height,
         )
 
-        # Render annotated output using the exact original cloud labels and boxes.
+        # Render annotated output in-memory using exact original cloud labels and rescaled boxes.
         annotated_bgr = draw_detections(decoded_image.image_bgr, normalized_internal)
-        stem = sanitize_filename_stem(decoded_image.filename)
-        annotated_filename = save_annotated_image(
-            annotated_bgr=annotated_bgr,
-            original_filename=f"cloud_{stem}.jpg",
-            output_dir=self._output_dir or settings.output_dir,
-        )
+        annotated_bytes = encode_bgr_to_jpeg_bytes(annotated_bgr, quality=92)
 
         detections = [
             {
@@ -341,7 +383,8 @@ class RoboflowServerlessProvider(CloudDetectionProvider):
             "detections": detections,
             "inference_time_ms": _extract_inference_time_ms(safe_payload),
             "wall_time_ms": wall_time_ms,
-            "annotated_image_url": f"{settings.output_url_prefix}/{annotated_filename}",
+            "annotated_image_url": "",
+            "annotated_bytes": annotated_bytes,
             "severity_status": "not_applied_experimental",
             "warning": self._config.experimental_warning,
         }

@@ -1,14 +1,13 @@
-"""Reusable road-damage detection pipeline wrapping YOLOv12s and severity scoring."""
+"""Reusable road-damage detection pipeline wrapping dual-local YOLO models and severity v2."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Dict, List
 
-from .config import CLASS_DISPLAY_NAMES, Settings, settings
+from .config import CLASS_DISPLAY_NAMES, V1_MODEL_VARIANT, Settings, settings
 from .model_loader import ModelManager
-from .preprocessing import DecodedImage, save_annotated_image
-from .severity import apply_severity_to_detections
+from .preprocessing import DecodedImage, encode_bgr_to_jpeg_bytes
+from .severity import apply_severity_v2
 
 
 def _clamp_bbox_xyxy(
@@ -35,22 +34,25 @@ def detect_road_damage(
     conf: float | None = None,
     iou: float | None = None,
     imgsz: int | None = None,
-    output_dir: Path | None = None,
+    variant: str = V1_MODEL_VARIANT,
+    render_annotated: bool = True,
     config: Settings = settings,
 ) -> Dict[str, Any]:
-    """Run real YOLO inference, score severity, persist annotated output, and return JSON dict."""
+    """Run real YOLO inference, score severity v2, optionally encode JPEG bytes in memory."""
     eff_conf = config.default_conf if conf is None else float(conf)
     eff_iou = config.default_iou if iou is None else float(iou)
     eff_imgsz = config.default_imgsz if imgsz is None else int(imgsz)
 
-    result = manager.predict(
+    slot = manager.get_slot(variant)
+    result, pure_inference_ms = manager.predict_timed(
         image_bgr=decoded_image.image_bgr,
         conf=eff_conf,
         iou=eff_iou,
         imgsz=eff_imgsz,
+        variant=variant,
     )
 
-    class_names = manager.class_names
+    class_names = slot.class_names
     raw_detections: List[Dict[str, Any]] = []
     boxes = result.boxes
 
@@ -79,18 +81,26 @@ def detect_road_damage(
     # Sort descending by confidence for consistent presentation.
     raw_detections.sort(key=lambda item: item["confidence"], reverse=True)
 
-    detections, priority_score, overall_priority = apply_severity_to_detections(raw_detections)
-
-    # Render annotated image directly from actual model predictions.
-    annotated_bgr = result.plot(line_width=2, font_size=14)
-    saved_filename = save_annotated_image(
-        annotated_bgr=annotated_bgr,
-        original_filename=decoded_image.filename,
-        output_dir=output_dir or config.output_dir,
+    detections, priority_score, overall_priority, raw_weighted_score, formula_version = (
+        apply_severity_v2(
+            raw_detections,
+            image_width=decoded_image.width,
+            image_height=decoded_image.height,
+        )
     )
+
+    annotated_bytes: bytes | None = None
+    if render_annotated:
+        annotated_bgr = result.plot(line_width=2, font_size=14)
+        annotated_bytes = encode_bgr_to_jpeg_bytes(annotated_bgr, quality=92)
 
     return {
         "status": "success",
+        "model_variant": slot.spec.variant,
+        "model_id": slot.spec.model_id,
+        "model_name": slot.spec.model_name,
+        "model_version": slot.spec.model_version,
+        "inspection_mode": slot.spec.inspection_mode,
         "image_name": decoded_image.filename,
         "image_width": decoded_image.width,
         "image_height": decoded_image.height,
@@ -98,5 +108,10 @@ def detect_road_damage(
         "detections": detections,
         "priority_score": priority_score,
         "overall_priority": overall_priority,
-        "annotated_image_url": f"{config.output_url_prefix}/{saved_filename}",
+        "raw_weighted_score": raw_weighted_score,
+        "formula_version": formula_version,
+        "inference_time_ms": pure_inference_ms,
+        # Populated with persistent `/api/inspections/<id>/annotated-image` by the route handler.
+        "annotated_image_url": "",
+        "annotated_bytes": annotated_bytes,
     }

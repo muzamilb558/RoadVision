@@ -23,7 +23,7 @@ from typing import Any, Dict, List
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from backend.model_experiments.road_damage_det.config import (
+from tools.experiments.road_damage_det.config import (
     DEFAULT_CONFIDENCE,
     DEFAULT_IOU,
     ENV_FILE_PATH,

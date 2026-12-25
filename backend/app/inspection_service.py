@@ -14,6 +14,7 @@ import csv
 import io
 import re
 import shutil
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -125,11 +126,17 @@ class InspectionService:
         conf: float,
         iou: float,
         inference_time_ms: float | None = None,
+        wall_time_ms: float | None = None,
+        wall_time_start: float | None = None,
+        inspection_mode: str = "standard",
         model_id: str = MODEL_ID,
         model_name: str = "YOLOv12s RDD2022",
         model_version: str = MODEL_ARCHITECTURE,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        location_name: str | None = None,
     ) -> Dict[str, Any]:
-        """Persist a completed local YOLOv12s inspection and its prototype severity scores."""
+        """Persist a completed local YOLO inspection (`standard` or `local_closeup`) and severity v2."""
         inspection_id = str(uuid.uuid4())
         now = utc_now_iso()
 
@@ -141,6 +148,17 @@ class InspectionService:
                 annotated_bytes=annotated_bytes,
             )
 
+            eff_inf_ms = (
+                round(float(inference_time_ms), 2) if inference_time_ms is not None else None
+            )
+            if wall_time_ms is not None:
+                eff_wall_ms: float | None = round(float(wall_time_ms), 2)
+            elif wall_time_start is not None:
+                elapsed_ms = round((time.perf_counter() - wall_time_start) * 1000.0, 2)
+                eff_wall_ms = max(eff_inf_ms or 0.0, elapsed_ms)
+            else:
+                eff_wall_ms = eff_inf_ms
+
             inspection_row = {
                 "id": inspection_id,
                 "created_at": now,
@@ -150,18 +168,14 @@ class InspectionService:
                 "model_id": model_id,
                 "model_name": model_name,
                 "model_version": model_version,
-                "inspection_mode": "standard",
+                "inspection_mode": inspection_mode,
                 "original_filename": _safe_filename_basename(decoded_image.filename),
                 "original_content_type": orig_mime,
                 "image_width": int(prediction["image_width"]),
                 "image_height": int(prediction["image_height"]),
                 "total_detections": int(prediction["total_detections"]),
-                "inference_time_ms": round(float(inference_time_ms), 2)
-                if inference_time_ms is not None
-                else None,
-                "wall_time_ms": round(float(inference_time_ms), 2)
-                if inference_time_ms is not None
-                else None,
+                "inference_time_ms": eff_inf_ms,
+                "wall_time_ms": eff_wall_ms,
                 "confidence_threshold": float(conf),
                 "iou_threshold": float(iou),
                 "original_image_path": orig_rel,
@@ -173,6 +187,9 @@ class InspectionService:
                 "warning_text": (
                     "Prototype visual-risk heuristic — not a certified civil-engineering assessment."
                 ),
+                "latitude": latitude,
+                "longitude": longitude,
+                "location_name": location_name,
             }
 
             detection_rows: List[Dict[str, Any]] = []
@@ -214,6 +231,9 @@ class InspectionService:
         annotated_bytes: bytes,
         cloud_result: Dict[str, Any],
         cloud_consent_timestamp: Optional[str] = None,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        location_name: str | None = None,
     ) -> Dict[str, Any]:
         """Persist a completed experimental cloud scan WITHOUT assigning local severity."""
         inspection_id = str(uuid.uuid4())
@@ -259,6 +279,9 @@ class InspectionService:
                 "priority_label": None,
                 "cloud_consent_timestamp": consent_iso,
                 "warning_text": str(cloud_result.get("warning") or ""),
+                "latitude": latitude,
+                "longitude": longitude,
+                "location_name": location_name,
             }
 
             detection_rows: List[Dict[str, Any]] = []
@@ -366,6 +389,9 @@ class InspectionService:
                 "Overall Priority Label",
                 "Inference Time (ms)",
                 "Wall Time (ms)",
+                "Location Name",
+                "Latitude",
+                "Longitude",
                 "Warning",
             ]
         )
@@ -373,6 +399,9 @@ class InspectionService:
         sev_status_label = "Not Assessed (Experimental)" if is_cloud else "Assessed (Prototype)"
         priority_score_cell = "" if is_cloud or detail["priority_score"] is None else detail["priority_score"]
         priority_label_cell = "Not Assessed" if is_cloud else (detail["priority_label"] or "")
+        location_cell = detail.get("location_name") or ""
+        lat_cell = "" if detail.get("latitude") is None else f"{detail['latitude']:.6f}"
+        lon_cell = "" if detail.get("longitude") is None else f"{detail['longitude']:.6f}"
 
         dets = detail["detections"]
         if dets:
@@ -407,6 +436,9 @@ class InspectionService:
                             priority_label_cell,
                             f"{detail['inference_time_ms']:.2f}" if detail["inference_time_ms"] is not None else "",
                             f"{detail['wall_time_ms']:.2f}" if detail["wall_time_ms"] is not None else "",
+                            location_cell,
+                            lat_cell,
+                            lon_cell,
                             detail["warning_text"] or "",
                         ]
                     ]
@@ -442,6 +474,9 @@ class InspectionService:
                         priority_label_cell,
                         f"{detail['inference_time_ms']:.2f}" if detail["inference_time_ms"] is not None else "",
                         f"{detail['wall_time_ms']:.2f}" if detail["wall_time_ms"] is not None else "",
+                        location_cell,
+                        lat_cell,
+                        lon_cell,
                         detail["warning_text"] or "",
                     ]
                 ]
@@ -492,6 +527,9 @@ class InspectionService:
                 "Priority Label",
                 "Inference Time (ms)",
                 "Wall Time (ms)",
+                "Location Name",
+                "Latitude",
+                "Longitude",
                 "Cloud Consent Timestamp (UTC)",
                 "Original Detected Classes",
             ]
@@ -519,6 +557,9 @@ class InspectionService:
                         "Not Assessed" if is_cloud else (item["priority_label"] or ""),
                         f"{item['inference_time_ms']:.2f}" if item["inference_time_ms"] is not None else "",
                         f"{item['wall_time_ms']:.2f}" if item["wall_time_ms"] is not None else "",
+                        item.get("location_name") or "",
+                        "" if item.get("latitude") is None else f"{item['latitude']:.6f}",
+                        "" if item.get("longitude") is None else f"{item['longitude']:.6f}",
                         item["cloud_consent_timestamp"] or "",
                         "; ".join(item["class_summary"]) if item["class_summary"] else "None",
                     ]

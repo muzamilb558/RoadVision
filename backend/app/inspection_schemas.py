@@ -6,7 +6,7 @@ from typing import Dict, List, Literal
 
 from pydantic import BaseModel, Field
 
-InspectionMode = Literal["standard", "experimental_cloud"]
+InspectionMode = Literal["standard", "local_closeup", "experimental_cloud"]
 SeverityStatus = Literal["assessed_prototype", "not_assessed_experimental"]
 InspectionStatus = Literal["completed", "failed"]
 
@@ -66,6 +66,9 @@ class UnifiedInspectionSummary(BaseModel):
     priority_label: str | None = None
     cloud_consent_timestamp: str | None = None
     warning_text: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    location_name: str | None = None
     original_image_url: str
     annotated_image_url: str
     report_url: str
@@ -125,6 +128,29 @@ class OverviewSummaryResponse(BaseModel):
     severity_distribution_detections: Dict[str, int] = Field(default_factory=dict)
     severity_distribution_inspections: Dict[str, int] = Field(default_factory=dict)
     recent_inspections: List[UnifiedInspectionSummary] = Field(default_factory=list)
+
+
+class GeoInspectionItem(BaseModel):
+    """Lightweight geolocated inspection marker for the GIS map."""
+
+    id: str
+    original_filename: str
+    location_name: str | None = None
+    latitude: float
+    longitude: float
+    inspection_mode: InspectionMode
+    model_name: str
+    priority_score: int | None = None
+    priority_label: str | None = None
+    total_detections: int = Field(..., ge=0)
+    created_at: str
+
+
+class GeoInspectionListResponse(BaseModel):
+    """All inspections carrying valid GPS coordinates."""
+
+    items: List[GeoInspectionItem]
+    total: int
 
 
 class DeleteInspectionResponse(BaseModel):

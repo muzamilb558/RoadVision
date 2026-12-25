@@ -70,3 +70,6 @@ class CloudPredictionResponse(BaseModel):
     persistent_annotated_image_url: str | None = None
     report_url: str | None = None
     cloud_consent_timestamp: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    location_name: str | None = None

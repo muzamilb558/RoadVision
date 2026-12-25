@@ -14,10 +14,25 @@ from typing import Dict, Tuple
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = PROJECT_ROOT / "backend"
 DEFAULT_WEIGHTS_PATH = BACKEND_DIR / "model_verification" / "weights" / "yolo12s_RDD2022_best.pt"
+DEFAULT_V2_WEIGHTS_PATH = (
+    BACKEND_DIR / "model_verification" / "weights" / "yolo11s_roadvision_v2_best.pt"
+)
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs" / "inference"
 
 MODEL_ID = "rezzzq/yolo12s-road-damage-rdd2022"
 MODEL_ARCHITECTURE = "YOLOv12-small (RDD2022)"
+
+V1_MODEL_VARIANT = "v1_dashcam"
+V1_MODEL_NAME = "YOLOv12s RDD2022"
+V1_MODEL_VERSION = MODEL_ARCHITECTURE
+
+V2_MODEL_VARIANT = "v2_closeup"
+V2_MODEL_ID = "roadvision/yolo11s-dual-domain-v2"
+V2_MODEL_NAME = "YOLO11s RoadVision v2"
+V2_MODEL_VERSION = "phase6f_option_c"
+V2_MODEL_ARCHITECTURE = "YOLO11-small (Dual-Domain Phase 6F Option C)"
+
+MODEL_VARIANTS: Tuple[str, ...] = (V1_MODEL_VARIANT, V2_MODEL_VARIANT)
 
 # Human-readable display names keyed by the model's native class code strings.
 # Class *indices* are always read dynamically from the loaded YOLO checkpoint (model.names).
@@ -47,7 +62,16 @@ CLASS_PRIORITY_WEIGHTS: Dict[str, int] = {
     "Repair": 0,
 }
 
-# Priority score formula: min(100, round(sum(weight * confidence) * PRIORITY_SCORE_SCALE))
+# Severity v2 (`v2_area_smooth`) constants — decoupled confidence + relative area + smooth saturation.
+SEVERITY_FORMULA_VERSION = "v2_area_smooth"
+SEVERITY_CONF_BASE = 0.7
+SEVERITY_CONF_SCALE = 0.3
+SEVERITY_SIZE_AREA_COEFF = 1.2
+SEVERITY_SIZE_MAX = 1.5
+SEVERITY_SATURATION_K = 0.22
+MAX_LOCATION_NAME_LENGTH = 120
+
+# Legacy v1 constant preserved for compatibility if external helpers reference it.
 PRIORITY_SCORE_SCALE = 25
 PRIORITY_LOW_MAX = 30
 PRIORITY_MEDIUM_MAX = 65
@@ -82,11 +106,20 @@ class Settings:
     """Application settings with safe defaults and environment-variable overrides."""
 
     app_name: str = "RoadVision API"
-    app_version: str = "0.2.0"
+    app_version: str = "0.3.0"
     model_id: str = MODEL_ID
     model_architecture: str = MODEL_ARCHITECTURE
     weights_path: Path = field(
         default_factory=lambda: Path(os.getenv("ROADVISION_WEIGHTS_PATH", str(DEFAULT_WEIGHTS_PATH)))
+    )
+    v2_model_id: str = V2_MODEL_ID
+    v2_model_name: str = V2_MODEL_NAME
+    v2_model_version: str = V2_MODEL_VERSION
+    v2_model_architecture: str = V2_MODEL_ARCHITECTURE
+    v2_weights_path: Path = field(
+        default_factory=lambda: Path(
+            os.getenv("ROADVISION_V2_WEIGHTS_PATH", str(DEFAULT_V2_WEIGHTS_PATH))
+        )
     )
     output_dir: Path = field(
         default_factory=lambda: Path(os.getenv("ROADVISION_OUTPUT_DIR", str(DEFAULT_OUTPUT_DIR)))

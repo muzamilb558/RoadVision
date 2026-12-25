@@ -41,6 +41,9 @@ def _row_to_inspection_summary(row: Any) -> Dict[str, Any]:
         "priority_label": row["priority_label"],
         "cloud_consent_timestamp": row["cloud_consent_timestamp"],
         "warning_text": row["warning_text"],
+        "latitude": row["latitude"],
+        "longitude": row["longitude"],
+        "location_name": row["location_name"],
         **_public_urls(iid),
     }
 
@@ -142,7 +145,8 @@ class InspectionRepository:
                         confidence_threshold, iou_threshold,
                         original_image_path, annotated_image_path,
                         severity_status, priority_score, priority_label,
-                        cloud_consent_timestamp, warning_text
+                        cloud_consent_timestamp, warning_text,
+                        latitude, longitude, location_name
                     ) VALUES (
                         :id, :created_at, :updated_at, :status,
                         :model_provider, :model_id, :model_name, :model_version,
@@ -152,7 +156,8 @@ class InspectionRepository:
                         :confidence_threshold, :iou_threshold,
                         :original_image_path, :annotated_image_path,
                         :severity_status, :priority_score, :priority_label,
-                        :cloud_consent_timestamp, :warning_text
+                        :cloud_consent_timestamp, :warning_text,
+                        :latitude, :longitude, :location_name
                     )
                     """,
                     inspection,
@@ -384,7 +389,7 @@ class InspectionRepository:
                 SELECT DISTINCT d.original_class_name
                 FROM detections d
                 INNER JOIN inspections i ON i.id = d.inspection_id
-                WHERE i.inspection_mode = 'standard'
+                WHERE i.model_provider = 'local_yolo'
                 ORDER BY d.original_class_name ASC
                 """
             ).fetchall()
@@ -439,10 +444,10 @@ class InspectionRepository:
                 SELECT
                     COUNT(*) AS total_inspections,
                     COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed_inspections,
-                    COALESCE(SUM(CASE WHEN inspection_mode = 'standard' THEN 1 ELSE 0 END), 0) AS local_inspections,
+                    COALESCE(SUM(CASE WHEN model_provider = 'local_yolo' THEN 1 ELSE 0 END), 0) AS local_inspections,
                     COALESCE(SUM(CASE WHEN inspection_mode = 'experimental_cloud' THEN 1 ELSE 0 END), 0) AS cloud_inspections,
                     COALESCE(SUM(total_detections), 0) AS total_detections,
-                    COALESCE(SUM(CASE WHEN inspection_mode = 'standard' THEN total_detections ELSE 0 END), 0) AS local_detections,
+                    COALESCE(SUM(CASE WHEN model_provider = 'local_yolo' THEN total_detections ELSE 0 END), 0) AS local_detections,
                     COALESCE(SUM(CASE WHEN inspection_mode = 'experimental_cloud' THEN total_detections ELSE 0 END), 0) AS cloud_detections,
                     COALESCE(SUM(CASE WHEN severity_status = 'assessed_prototype' THEN 1 ELSE 0 END), 0) AS assessed_local,
                     COALESCE(SUM(CASE WHEN severity_status = 'not_assessed_experimental' THEN 1 ELSE 0 END), 0) AS unassessed_cloud
@@ -455,7 +460,7 @@ class InspectionRepository:
                 SELECT d.original_class_name, COUNT(*) AS cnt
                 FROM detections d
                 INNER JOIN inspections i ON i.id = d.inspection_id
-                WHERE i.inspection_mode = 'standard'
+                WHERE i.model_provider = 'local_yolo'
                 GROUP BY d.original_class_name
                 ORDER BY cnt DESC, d.original_class_name ASC
                 """
@@ -534,6 +539,41 @@ class InspectionRepository:
                 },
                 "recent_inspections": [_row_to_inspection_summary(r) for r in recent_rows],
             }
+        finally:
+            conn.close()
+
+    def list_geo_inspections(self) -> List[Dict[str, Any]]:
+        """Return all inspections with valid latitude & longitude for map plotting."""
+        self.db.ensure_initialized()
+        conn = self.db.connect()
+        try:
+            rows = conn.execute(
+                """
+                SELECT
+                    id, original_filename, location_name, latitude, longitude,
+                    inspection_mode, model_name, priority_score, priority_label,
+                    total_detections, created_at
+                FROM inspections
+                WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+                ORDER BY created_at DESC, id DESC
+                """
+            ).fetchall()
+            return [
+                {
+                    "id": str(r["id"]),
+                    "original_filename": str(r["original_filename"]),
+                    "location_name": r["location_name"],
+                    "latitude": float(r["latitude"]),
+                    "longitude": float(r["longitude"]),
+                    "inspection_mode": str(r["inspection_mode"]),
+                    "model_name": str(r["model_name"]),
+                    "priority_score": r["priority_score"],
+                    "priority_label": r["priority_label"],
+                    "total_detections": int(r["total_detections"]),
+                    "created_at": str(r["created_at"]),
+                }
+                for r in rows
+            ]
         finally:
             conn.close()
 

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import io
+import math
 import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -16,6 +18,7 @@ from .config import (
     ALLOWED_CONTENT_TYPES,
     ALLOWED_EXTENSIONS,
     ALLOWED_PIL_FORMATS,
+    MAX_LOCATION_NAME_LENGTH,
     settings,
 )
 
@@ -37,6 +40,130 @@ class DecodedImage:
     height: int
     image_format: str
     image_bgr: np.ndarray
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+def _rational_to_float(value: Any) -> float | None:
+    """Convert EXIF IFDRational, `(num, den)` tuple, or numeric value into a finite float."""
+    try:
+        if isinstance(value, tuple) and len(value) == 2:
+            num, den = float(value[0]), float(value[1])
+            if den == 0.0:
+                return None
+            out = num / den
+        else:
+            out = float(value)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def _dms_to_decimal(dms: Any, ref: Any) -> float | None:
+    """Convert EXIF DMS sequence `(deg, min, sec)` + hemisphere ref (`N/S/E/W`) to decimal degrees."""
+    if not isinstance(dms, (tuple, list)) or len(dms) != 3:
+        return None
+    deg = _rational_to_float(dms[0])
+    minutes = _rational_to_float(dms[1])
+    seconds = _rational_to_float(dms[2])
+    if deg is None or minutes is None or seconds is None:
+        return None
+    decimal = deg + (minutes / 60.0) + (seconds / 3600.0)
+    if not math.isfinite(decimal):
+        return None
+
+    if isinstance(ref, bytes):
+        ref_str = ref.decode("ascii", errors="ignore").strip().upper()
+    elif isinstance(ref, str):
+        ref_str = ref.strip().upper()
+    else:
+        return None
+
+    if ref_str in ("S", "W"):
+        decimal = -decimal
+    elif ref_str not in ("N", "E"):
+        return None
+    return decimal
+
+
+def extract_exif_gps(image: Image.Image) -> tuple[float | None, float | None]:
+    """Safely extract decimal `(latitude, longitude)` from EXIF `GPSInfo`, or `(None, None)`."""
+    try:
+        exif = image.getexif()
+        if not exif:
+            return None, None
+        gps_ifd: Any = None
+        if hasattr(exif, "get_ifd"):
+            try:
+                gps_ifd = exif.get_ifd(0x8825)
+            except Exception:
+                gps_ifd = None
+        if not gps_ifd:
+            raw_gps = exif.get(34853)
+            if isinstance(raw_gps, dict):
+                gps_ifd = raw_gps
+        if not isinstance(gps_ifd, dict) or not gps_ifd:
+            return None, None
+
+        lat = _dms_to_decimal(gps_ifd.get(2), gps_ifd.get(1))
+        lon = _dms_to_decimal(gps_ifd.get(4), gps_ifd.get(3))
+        if lat is None or lon is None:
+            return None, None
+        if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lon <= 180.0):
+            return None, None
+        return round(lat, 6), round(lon, 6)
+    except Exception:
+        return None, None
+
+
+def validate_and_normalize_location(
+    location_name: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    exif_latitude: float | None = None,
+    exif_longitude: float | None = None,
+) -> tuple[str | None, float | None, float | None]:
+    """Validate optional location metadata and fall back to EXIF GPS when coords are omitted."""
+    clean_name: str | None = None
+    if location_name is not None:
+        stripped = location_name.strip()
+        if stripped:
+            clean_name = stripped[:MAX_LOCATION_NAME_LENGTH]
+
+    has_lat = latitude is not None
+    has_lon = longitude is not None
+    if has_lat != has_lon:
+        raise ImageValidationError(
+            "Both latitude and longitude must be provided together.",
+            status_code=400,
+        )
+
+    if has_lat and has_lon:
+        lat_val = float(latitude)  # type: ignore[arg-type]
+        lon_val = float(longitude)  # type: ignore[arg-type]
+        if not (math.isfinite(lat_val) and -90.0 <= lat_val <= 90.0):
+            raise ImageValidationError(
+                "Latitude must be a finite number between -90 and 90.",
+                status_code=400,
+            )
+        if not (math.isfinite(lon_val) and -180.0 <= lon_val <= 180.0):
+            raise ImageValidationError(
+                "Longitude must be a finite number between -180 and 180.",
+                status_code=400,
+            )
+        return clean_name, round(lat_val, 6), round(lon_val, 6)
+
+    if (
+        exif_latitude is not None
+        and exif_longitude is not None
+        and math.isfinite(exif_latitude)
+        and math.isfinite(exif_longitude)
+        and -90.0 <= exif_latitude <= 90.0
+        and -180.0 <= exif_longitude <= 180.0
+    ):
+        return clean_name, round(float(exif_latitude), 6), round(float(exif_longitude), 6)
+
+    return clean_name, None, None
 
 
 def sanitize_filename_stem(filename: str) -> str:
@@ -112,6 +239,9 @@ def validate_and_decode_image(
                     status_code=400,
                 )
 
+            # Extract EXIF GPS before orientation transposition.
+            exif_lat, exif_lon = extract_exif_gps(img)
+
             oriented = ImageOps.exif_transpose(img)
             # Ensure 3-channel RGB only when needed (handles RGBA, grayscale, CMYK PNG/JPEG cleanly).
             rgb = oriented if oriented.mode == "RGB" else oriented.convert("RGB")
@@ -138,7 +268,17 @@ def validate_and_decode_image(
         height=int(final_height),
         image_format=img_format,
         image_bgr=image_bgr,
+        latitude=exif_lat,
+        longitude=exif_lon,
     )
+
+
+def encode_bgr_to_jpeg_bytes(image_bgr: np.ndarray, quality: int = 92) -> bytes:
+    """Encode a BGR NumPy image array directly to in-memory JPEG bytes."""
+    ok, buf = cv2.imencode(".jpg", image_bgr, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])
+    if not ok:
+        raise RuntimeError("Failed to encode image as JPEG.")
+    return buf.tobytes()
 
 
 def save_annotated_image(

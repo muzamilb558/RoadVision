@@ -1,7 +1,7 @@
 """Phase 5A isolated side-by-side benchmark runner: Local YOLOv12s vs Cloud Road Damage DET.
 
 Run from project root using the main `.venv`:
-    .\\.venv\\Scripts\\python.exe -m backend.model_experiments.road_damage_det.evaluate
+    .\\.venv\\Scripts\\python.exe -m tools.experiments.road_damage_det.evaluate
 
 - Never modifies production backend modules or existing `outputs/model_tests/` artifacts.
 - Never substitutes annotated images for missing unannotated originals.
@@ -167,7 +167,7 @@ def _run_cloud_subprocess(
     cmd = [
         str(ROBOFLOW_PYTHON),
         "-m",
-        "backend.model_experiments.road_damage_det.roboflow_client",
+        "tools.experiments.road_damage_det.roboflow_client",
         "--images",
         *[str(p) for p in image_paths],
         "--output-json",

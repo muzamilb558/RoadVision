@@ -37,6 +37,8 @@ CLOUD_SUPPORTED_CLASSES: Tuple[str, ...] = (
 CLOUD_DEFAULT_CONF = 0.25
 CLOUD_DEFAULT_IOU = 0.45
 CLOUD_DEFAULT_TIMEOUT_SECONDS = 15.0
+CLOUD_MAX_IMAGE_EDGE = 1280
+CLOUD_JPEG_QUALITY = 90
 
 CLOUD_EXPERIMENTAL_WARNING = (
     "Experimental close-up model (road-damage-det-us3xf/1, YOLOv8n). Close-up pothole "
@@ -81,6 +83,8 @@ class CloudSettings:
             "ROADVISION_CLOUD_TIMEOUT_SECONDS", CLOUD_DEFAULT_TIMEOUT_SECONDS
         )
     )
+    max_image_edge: int = CLOUD_MAX_IMAGE_EDGE
+    jpeg_quality: int = CLOUD_JPEG_QUALITY
     supported_classes: Tuple[str, ...] = CLOUD_SUPPORTED_CLASSES
     experimental_warning: str = CLOUD_EXPERIMENTAL_WARNING
 

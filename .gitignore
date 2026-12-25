@@ -47,7 +47,7 @@ outputs/inference/*.jpg
 outputs/inference/*.jpeg
 outputs/inference/*.png
 outputs/evaluations/
-experiments/
+/experiments/
 outputs/model_experiments/road_damage_det/raw/*.json
 outputs/model_experiments/road_damage_det/annotated/*.jpg
 outputs/model_experiments/road_damage_det/annotated/*.png
