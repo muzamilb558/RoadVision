@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
+import { useToast } from "@/components/ui/ToastProvider";
 import { fetchDetections, resolveAssetUrl } from "@/services/api";
 import type { DetectionListResponse, InspectionMode, UnifiedDetectionRow } from "@/types/api";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ import {
 
 export function DetectionResults() {
   const { historyRevision } = useInspection();
+  const { toast } = useToast();
 
   const [modeFilter, setModeFilter] = useState<"" | InspectionMode>("");
   const [classFilter, setClassFilter] = useState("");
@@ -90,6 +92,7 @@ export function DetectionResults() {
     setMinConf("");
     setSearch("");
     setPage(1);
+    toast({ title: "Filters reset", description: "Showing all persisted detections.", variant: "info", durationMs: 2600 });
   };
 
   const hasFilters = Boolean(modeFilter || classFilter || dateFrom || dateTo || minConf || search);

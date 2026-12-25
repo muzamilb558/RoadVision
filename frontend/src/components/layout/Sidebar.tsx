@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   AiChipIcon,
@@ -11,6 +12,7 @@ import {
   SidebarLeft01Icon,
   Target02Icon,
 } from "@hugeicons/core-free-icons";
+import { SPRING_CRISP } from "@/components/motion/MotionPrimitives";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { cn } from "@/lib/utils";
 
@@ -94,7 +96,17 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function NavList({
+  collapsed,
+  layoutId,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  layoutId: string;
+  onNavigate?: () => void;
+}) {
+  const prefersReduced = useReducedMotion();
+
   return (
     <nav aria-label="Primary navigation" className="flex flex-col gap-1 px-3 py-4">
       {!collapsed ? (
@@ -111,27 +123,35 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
           title={collapsed ? item.label : undefined}
           className={({ isActive }) =>
             cn(
-              "group flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors",
+              "group relative flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors",
               collapsed && "justify-center px-0",
               isActive
-                ? "bg-primary/28 text-primary-text ring-1 ring-inset ring-eucalyptus/25"
+                ? "text-primary-text"
                 : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
             )
           }
         >
           {({ isActive }) => (
             <>
+              {isActive ? (
+                <motion.span
+                  layoutId={layoutId}
+                  transition={prefersReduced ? { duration: 0 } : SPRING_CRISP}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-lg bg-primary/28 ring-1 ring-inset ring-eucalyptus/25"
+                />
+              ) : null}
               <HugeiconsIcon
                 icon={item.icon}
                 size={19}
                 className={cn(
-                  "shrink-0 transition-colors",
+                  "relative z-10 shrink-0 transition-colors",
                   isActive
                     ? "text-primary-text"
                     : "text-muted-foreground group-hover:text-foreground",
                 )}
               />
-              {!collapsed ? <span className="truncate">{item.shortLabel}</span> : null}
+              {!collapsed ? <span className="relative z-10 truncate">{item.shortLabel}</span> : null}
             </>
           )}
         </NavLink>
@@ -175,7 +195,7 @@ export function Sidebar({
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <NavList collapsed={collapsed} />
+          <NavList collapsed={collapsed} layoutId="sidebar-active-indicator" />
         </div>
 
         <div className="border-t border-sidebar-border p-3">
@@ -202,6 +222,7 @@ export function Sidebar({
         open={mobileOpen}
         onClose={onCloseMobile}
         ariaLabel="Navigation menu"
+        variant="drawer-left"
         backdropClassName="items-stretch justify-start bg-black/60 p-0 md:hidden"
         className="flex h-full"
       >
@@ -218,7 +239,11 @@ export function Sidebar({
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
-            <NavList collapsed={false} onNavigate={onCloseMobile} />
+            <NavList
+              collapsed={false}
+              layoutId="mobile-sidebar-active-indicator"
+              onNavigate={onCloseMobile}
+            />
           </div>
           <div className="border-t border-sidebar-border p-3">
             <p className="truncate px-1 text-center text-[11px] text-muted-foreground">

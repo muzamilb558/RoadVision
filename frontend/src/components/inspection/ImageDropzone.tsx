@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AiScanIcon,
@@ -9,9 +10,11 @@ import {
   Image01Icon,
   Loading03Icon,
 } from "@hugeicons/core-free-icons";
+import { SPRING_CRISP } from "@/components/motion/MotionPrimitives";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/utils/formatting";
+import { ScanBeamOverlay } from "./ScanBeamOverlay";
 
 const ACCEPTED_EXTENSIONS = [".jpg", ".jpeg", ".png"];
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -68,6 +71,7 @@ export function ImageDropzone({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [previewError, setPreviewError] = useState(false);
+  const prefersReduced = useReducedMotion();
 
   useEffect(() => {
     setPreviewError(false);
@@ -107,7 +111,15 @@ export function ImageDropzone({
       />
 
       {!selected ? (
-        <div
+        <motion.div
+          animate={
+            prefersReduced
+              ? { scale: 1 }
+              : isDragging
+                ? { scale: 1.015 }
+                : { scale: 1 }
+          }
+          transition={prefersReduced ? { duration: 0 } : SPRING_CRISP}
           onDragOver={(e) => {
             e.preventDefault();
             if (!isAnalyzing) setIsDragging(true);
@@ -117,7 +129,7 @@ export function ImageDropzone({
           className={cn(
             "rv-dot-surface flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-7 text-center transition-colors",
             isDragging
-              ? "border-sage bg-primary/14"
+              ? "border-primary-text bg-primary/16 ring-2 ring-primary/35 shadow-lg"
               : "border-border hover:border-sage/70 hover:bg-secondary/25",
           )}
         >
@@ -138,7 +150,7 @@ export function ImageDropzone({
               Browse image
             </Button>
           </div>
-        </div>
+        </motion.div>
       ) : (
         <div className="flex flex-col gap-4 rounded-xl border border-border bg-background/50 p-4 lg:flex-row lg:items-center">
           <div className="relative h-44 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary/40 lg:h-36 lg:w-56">
@@ -155,6 +167,7 @@ export function ImageDropzone({
                 className="h-full w-full object-cover"
               />
             )}
+            <ScanBeamOverlay active={isAnalyzing} isCloudMode={isCloudMode} />
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-3">

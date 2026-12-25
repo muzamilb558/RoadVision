@@ -1,7 +1,8 @@
+import { ShimmerSkeleton } from "@/components/motion/MotionPrimitives";
 import { cn } from "@/lib/utils";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-secondary/80", className)} />;
+  return <ShimmerSkeleton className={className} />;
 }
 
 export function Separator({ className }: { className?: string }) {

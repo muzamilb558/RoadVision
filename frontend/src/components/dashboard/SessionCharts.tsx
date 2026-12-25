@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import {
   Bar,
   BarChart,
@@ -143,6 +144,7 @@ function StackedTooltip({
 
 export function LocalSeverityStackedBar({ counts }: { counts: Record<string, number> }) {
   const theme = useChartTheme();
+  const prefersReduced = useReducedMotion();
   const high = counts.High ?? 0;
   const medium = counts.Medium ?? 0;
   const low = counts.Low ?? 0;
@@ -175,9 +177,9 @@ export function LocalSeverityStackedBar({ counts }: { counts: Record<string, num
             />
             <YAxis type="category" dataKey="name" hide />
             <Tooltip content={<StackedTooltip />} cursor={{ fill: theme.cursor }} />
-            <Bar dataKey="High" stackId="sev" fill={theme.destructive} barSize={32} isAnimationActive={false} />
-            <Bar dataKey="Medium" stackId="sev" fill={theme.warning} barSize={32} isAnimationActive={false} />
-            <Bar dataKey="Low" stackId="sev" fill={theme.info} barSize={32} isAnimationActive={false} />
+            <Bar dataKey="High" stackId="sev" fill={theme.destructive} barSize={32} isAnimationActive={!prefersReduced} animationDuration={500} animationEasing="ease-out" />
+            <Bar dataKey="Medium" stackId="sev" fill={theme.warning} barSize={32} isAnimationActive={!prefersReduced} animationDuration={500} animationEasing="ease-out" />
+            <Bar dataKey="Low" stackId="sev" fill={theme.info} barSize={32} isAnimationActive={!prefersReduced} animationDuration={500} animationEasing="ease-out" />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -217,6 +219,7 @@ export function LocalSeverityStackedBar({ counts }: { counts: Record<string, num
 
 export function LocalDamageCategoryChart({ counts }: { counts: Record<string, number> }) {
   const theme = useChartTheme();
+  const prefersReduced = useReducedMotion();
   const data = LOCAL_READABLE_LABELS.map((item) => ({
     label: item.label,
     count: counts[item.code] ?? 0,
@@ -249,7 +252,7 @@ export function LocalDamageCategoryChart({ counts }: { counts: Record<string, nu
             tickLine={false}
           />
           <Tooltip content={<EnterpriseTooltip />} cursor={{ fill: theme.cursor }} />
-          <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={22} isAnimationActive={false}>
+          <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={22} isAnimationActive={!prefersReduced} animationDuration={550} animationEasing="ease-out">
             {data.map((entry) => (
               <Cell key={entry.label} fill={entry.color} />
             ))}
@@ -262,6 +265,7 @@ export function LocalDamageCategoryChart({ counts }: { counts: Record<string, nu
 
 export function CloudDamageCategoryChart({ counts }: { counts: Record<string, number> }) {
   const theme = useChartTheme();
+  const prefersReduced = useReducedMotion();
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const data = entries.map(([name, count], idx) => ({
     label: name.charAt(0).toUpperCase() + name.slice(1),
@@ -297,7 +301,7 @@ export function CloudDamageCategoryChart({ counts }: { counts: Record<string, nu
             tickLine={false}
           />
           <Tooltip content={<EnterpriseTooltip />} cursor={{ fill: theme.cursor }} />
-          <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={22} isAnimationActive={false}>
+          <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={22} isAnimationActive={!prefersReduced} animationDuration={550} animationEasing="ease-out">
             {data.map((entry) => (
               <Cell key={entry.label} fill={entry.color} />
             ))}

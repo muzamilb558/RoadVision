@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -21,10 +22,12 @@ import {
   type SelectedImageMeta,
 } from "@/components/inspection/ImageDropzone";
 import { ModeSelector } from "@/components/inspection/ModeSelector";
+import { EASE_OUT } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/ToastProvider";
 import { useInspection } from "@/context/InspectionContext";
 import {
   predictRoadDamage,
@@ -67,6 +70,8 @@ export function RoadInspection() {
     refreshCloudStatus,
     healthState: { connectionState, health },
   } = useInspection();
+  const { toast } = useToast();
+  const prefersReduced = useReducedMotion();
 
   const [mode, setMode] = useState<InspectionMode>("standard");
   const [selected, setSelected] = useState<SelectedImageMeta | null>(null);
@@ -158,17 +163,26 @@ export function RoadInspection() {
       });
 
       await refreshAll();
-      setSuccessMessage(
+      const msg =
         prediction.total_detections > 0
           ? `Saved local inspection: ${prediction.total_detections} detection${prediction.total_detections === 1 ? "" : "s"} (Priority: ${prediction.overall_priority}, Score: ${prediction.priority_score}/100).`
-          : "Saved local inspection: no road damage detected at threshold 0.25.",
-      );
+          : "Saved local inspection: no road damage detected at threshold 0.25.";
+      setSuccessMessage(msg);
+      toast({
+        title: "Local inspection saved",
+        description:
+          prediction.total_detections > 0
+            ? `${prediction.total_detections} detection${prediction.total_detections === 1 ? "" : "s"} · ${prediction.overall_priority} (${prediction.priority_score}/100)`
+            : "No road damage detected at threshold 0.25.",
+        variant: "success",
+      });
     } catch (err) {
-      setErrorMessage(
+      const errMsg =
         err instanceof Error
           ? err.message
-          : "Unexpected error occurred while running road damage detection.",
-      );
+          : "Unexpected error occurred while running road damage detection.";
+      setErrorMessage(errMsg);
+      toast({ title: "Inspection failed", description: errMsg, variant: "error" });
     } finally {
       setIsAnalyzing(false);
     }
@@ -212,15 +226,20 @@ export function RoadInspection() {
       });
 
       await refreshAll();
-      setSuccessMessage(
-        `Saved experimental cloud inspection: ${response.total_detections} raw detection${response.total_detections === 1 ? "" : "s"} in ${(response.wall_time_ms / 1000).toFixed(2)}s (Severity Not Assessed).`,
-      );
+      const cloudMsg = `Saved experimental cloud inspection: ${response.total_detections} raw detection${response.total_detections === 1 ? "" : "s"} in ${(response.wall_time_ms / 1000).toFixed(2)}s (Severity Not Assessed).`;
+      setSuccessMessage(cloudMsg);
+      toast({
+        title: "Cloud inspection saved",
+        description: `${response.total_detections} raw detection${response.total_detections === 1 ? "" : "s"} · Not assessed`,
+        variant: "success",
+      });
     } catch (err) {
-      setErrorMessage(
+      const errMsg =
         err instanceof Error
           ? err.message
-          : "Unexpected error occurred while contacting the experimental cloud endpoint.",
-      );
+          : "Unexpected error occurred while contacting the experimental cloud endpoint.";
+      setErrorMessage(errMsg);
+      toast({ title: "Cloud scan failed", description: errMsg, variant: "error" });
     } finally {
       setIsAnalyzing(false);
     }
@@ -322,76 +341,85 @@ export function RoadInspection() {
             </div>
           </div>
 
-          {cloudDetailsOpen ? (
-            <div
-              id="cloud-notice-details"
-              className="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-start gap-2 text-muted-foreground">
-                  <HugeiconsIcon icon={LockIcon} size={14} className="mt-0.5 shrink-0 text-sage-text" />
-                  <span>
-                    <strong className="text-foreground">Connection status:</strong>{" "}
-                    {cloudStatusError
-                      ? cloudStatusError
-                      : cloudStatus?.configured
-                        ? "Configured on server (credentials stay hidden)."
-                        : cloudStatus
-                          ? "External scan service is not configured on the backend."
-                          : "Checking connection…"}
-                  </span>
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={cloudStatusLoading}
-                    onClick={() => void refreshCloudStatus()}
-                  >
-                    <HugeiconsIcon
-                      icon={RefreshIcon}
-                      size={13}
-                      className={cloudStatusLoading ? "animate-spin" : undefined}
-                    />
-                    Refresh
-                  </Button>
-                  <Link
-                    to="/model"
-                    className="text-xs font-medium text-primary-text hover:underline"
-                  >
-                    Model specs &amp; limits
-                  </Link>
-                </div>
-              </div>
+          <AnimatePresence initial={false}>
+            {cloudDetailsOpen ? (
+              <motion.div
+                key="cloud-details-panel"
+                id="cloud-notice-details"
+                initial={prefersReduced ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                transition={{ duration: prefersReduced ? 0 : 0.22, ease: EASE_OUT }}
+                className="overflow-hidden"
+              >
+                <div className="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-start gap-2 text-muted-foreground">
+                      <HugeiconsIcon icon={LockIcon} size={14} className="mt-0.5 shrink-0 text-sage-text" />
+                      <span>
+                        <strong className="text-foreground">Connection status:</strong>{" "}
+                        {cloudStatusError
+                          ? cloudStatusError
+                          : cloudStatus?.configured
+                            ? "Configured on server (credentials stay hidden)."
+                            : cloudStatus
+                              ? "External scan service is not configured on the backend."
+                              : "Checking connection…"}
+                      </span>
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={cloudStatusLoading}
+                        onClick={() => void refreshCloudStatus()}
+                      >
+                        <HugeiconsIcon
+                          icon={RefreshIcon}
+                          size={13}
+                          className={cloudStatusLoading ? "animate-spin" : undefined}
+                        />
+                        Refresh
+                      </Button>
+                      <Link
+                        to="/model"
+                        className="text-xs font-medium text-primary-text hover:underline"
+                      >
+                        Model specs &amp; limits
+                      </Link>
+                    </div>
+                  </div>
 
-              <div className="flex flex-col gap-1.5">
-                <p className="text-[11px] font-medium text-muted-foreground">
-                  Labels this scan can return (read-only reference):
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    cloudStatus?.supported_classes ?? [
-                      "pothole",
-                      "alligator cracking",
-                      "edge cracking",
-                      "longitudinal cracking",
-                      "patching",
-                      "rutting",
-                      "transverse cracking",
-                    ]
-                  ).map((cls) => (
-                    <span
-                      key={cls}
-                      className="inline-block cursor-default rounded-sm bg-secondary/70 px-2 py-0.5 font-mono text-[11px] text-muted-foreground select-text"
-                    >
-                      {cls}
-                    </span>
-                  ))}
+                  <div className="flex flex-col gap-1.5">
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Labels this scan can return (read-only reference):
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        cloudStatus?.supported_classes ?? [
+                          "pothole",
+                          "alligator cracking",
+                          "edge cracking",
+                          "longitudinal cracking",
+                          "patching",
+                          "rutting",
+                          "transverse cracking",
+                        ]
+                      ).map((cls) => (
+                        <span
+                          key={cls}
+                          className="inline-block cursor-default rounded-sm bg-secondary/70 px-2 py-0.5 font-mono text-[11px] text-muted-foreground select-text"
+                        >
+                          {cls}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          ) : null}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       ) : null}
 

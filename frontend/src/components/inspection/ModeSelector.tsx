@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   CheckmarkCircle02Icon,
@@ -6,6 +7,7 @@ import {
   Wifi01Icon,
   WifiOff01Icon,
 } from "@hugeicons/core-free-icons";
+import { SPRING_CRISP } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { CloudStatusResponse, InspectionMode } from "@/types/api";
@@ -28,6 +30,7 @@ export function ModeSelector({
 }: ModeSelectorProps) {
   const isStandard = mode === "standard";
   const isCloud = mode === "experimental_cloud";
+  const prefersReduced = useReducedMotion();
 
   return (
     <div
@@ -75,14 +78,21 @@ export function ModeSelector({
             </div>
           </div>
 
-          <span
-            aria-hidden="true"
-            className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded-full",
-              isStandard ? "text-primary-text" : "text-transparent",
-            )}
-          >
-            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} />
+          <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center">
+            <AnimatePresence initial={false}>
+              {isStandard ? (
+                <motion.span
+                  key="std-check"
+                  initial={prefersReduced ? false : { scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={prefersReduced ? { opacity: 0 } : { scale: 0.4, opacity: 0 }}
+                  transition={prefersReduced ? { duration: 0 } : SPRING_CRISP}
+                  className="flex items-center justify-center text-primary-text"
+                >
+                  <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} />
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
           </span>
         </div>
 
@@ -135,14 +145,21 @@ export function ModeSelector({
             </div>
           </div>
 
-          <span
-            aria-hidden="true"
-            className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded-full",
-              isCloud ? "text-sage-text" : "text-transparent",
-            )}
-          >
-            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} />
+          <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center">
+            <AnimatePresence initial={false}>
+              {isCloud ? (
+                <motion.span
+                  key="cloud-check"
+                  initial={prefersReduced ? false : { scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={prefersReduced ? { opacity: 0 } : { scale: 0.4, opacity: 0 }}
+                  transition={prefersReduced ? { duration: 0 } : SPRING_CRISP}
+                  className="flex items-center justify-center text-sage-text"
+                >
+                  <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} />
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
           </span>
         </div>
 

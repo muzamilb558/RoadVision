@@ -18,6 +18,11 @@ import {
   LocalDamageCategoryChart,
   LocalSeverityStackedBar,
 } from "@/components/dashboard/SessionCharts";
+import {
+  AnimatedNumber,
+  StaggerGrid,
+  StaggerItem,
+} from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,7 +60,7 @@ function KpiCard({
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">{label}</p>
           <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {value}
+            <AnimatedNumber value={value} />
           </p>
           <p className="mt-1 text-xs text-muted-foreground">{note}</p>
         </div>
@@ -162,35 +167,43 @@ export function Overview() {
           ))}
         </div>
       ) : (
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <KpiCard
-            label="High-severity detections (local)"
-            value={highLocalDetections}
-            note="Assessed local detections only"
-            icon={Alert02Icon}
-            accent="text-destructive-text bg-destructive/14"
-          />
-          <KpiCard
-            label="Inspections"
-            value={totalInspections}
-            note={`${localInspections} local · ${cloudInspections} cloud`}
-            icon={Camera01Icon}
-          />
-          <KpiCard
-            label="Detections"
-            value={totalDetections}
-            note={`${localDetections} local · ${cloudDetections} cloud`}
-            icon={Target02Icon}
-            accent="text-foreground bg-secondary"
-          />
-          <KpiCard
-            label="Not assessed"
-            value={unassessedCloud}
-            note="Cloud inspections excluded from severity"
-            icon={CloudIcon}
-            accent="text-warning-text bg-warning/14"
-          />
-        </section>
+        <StaggerGrid className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StaggerItem>
+            <KpiCard
+              label="High-severity detections (local)"
+              value={highLocalDetections}
+              note="Assessed local detections only"
+              icon={Alert02Icon}
+              accent="text-destructive-text bg-destructive/14"
+            />
+          </StaggerItem>
+          <StaggerItem>
+            <KpiCard
+              label="Inspections"
+              value={totalInspections}
+              note={`${localInspections} local · ${cloudInspections} cloud`}
+              icon={Camera01Icon}
+            />
+          </StaggerItem>
+          <StaggerItem>
+            <KpiCard
+              label="Detections"
+              value={totalDetections}
+              note={`${localDetections} local · ${cloudDetections} cloud`}
+              icon={Target02Icon}
+              accent="text-foreground bg-secondary"
+            />
+          </StaggerItem>
+          <StaggerItem>
+            <KpiCard
+              label="Not assessed"
+              value={unassessedCloud}
+              note="Cloud inspections excluded from severity"
+              icon={CloudIcon}
+              accent="text-warning-text bg-warning/14"
+            />
+          </StaggerItem>
+        </StaggerGrid>
       )}
 
       {/* Row 2: Recent inspections (2/3) + High/Medium/Low stacked bar (1/3) */}

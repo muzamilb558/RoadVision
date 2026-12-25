@@ -21,6 +21,7 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
+import { useToast } from "@/components/ui/ToastProvider";
 import {
   fetchInspections,
   getCombinedCsvExportUrl,
@@ -38,6 +39,7 @@ import { formatTimestamp, getPriorityBadgeVariant } from "@/utils/formatting";
 
 export function InspectionReports() {
   const { historyRevision, removeInspection } = useInspection();
+  const { toast } = useToast();
 
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState<"" | InspectionMode>("");
@@ -83,10 +85,18 @@ export function InspectionReports() {
     setDeleting(true);
     setError(null);
     try {
+      const removedName = deleteTarget.original_filename;
       await removeInspection(deleteTarget.id);
       setDeleteTarget(null);
+      toast({
+        title: "Inspection deleted",
+        description: `Removed ${removedName} and its stored images.`,
+        variant: "success",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete inspection record.");
+      const msg = err instanceof Error ? err.message : "Failed to delete inspection record.";
+      setError(msg);
+      toast({ title: "Delete failed", description: msg, variant: "error" });
     } finally {
       setDeleting(false);
     }
@@ -100,6 +110,7 @@ export function InspectionReports() {
     setDateTo("");
     setSort("newest");
     setPage(1);
+    toast({ title: "Filters reset", description: "Showing all saved inspection reports.", variant: "info", durationMs: 2600 });
   };
 
   const hasFilters = Boolean(search || modeFilter || statusFilter || dateFrom || dateTo);
@@ -124,7 +135,18 @@ export function InspectionReports() {
         </div>
 
         <Button asChild size="sm" className="shrink-0" variant={data && data.total > 0 ? "default" : "outline"}>
-          <a href={exportCsvUrl} download>
+          <a
+            href={exportCsvUrl}
+            download
+            onClick={() =>
+              toast({
+                title: "CSV export started",
+                description: "Downloading filtered inspection history.",
+                variant: "info",
+                durationMs: 2800,
+              })
+            }
+          >
             <HugeiconsIcon icon={Download04Icon} size={16} />
             Export Filtered CSV
           </a>
@@ -390,7 +412,18 @@ export function InspectionReports() {
                               </Link>
                             </Button>
                             <Button asChild variant="outline" size="sm" title="Download CSV">
-                              <a href={getInspectionReportDownloadUrl(rec.id, "csv")} download>
+                              <a
+                                href={getInspectionReportDownloadUrl(rec.id, "csv")}
+                                download
+                                onClick={() =>
+                                  toast({
+                                    title: "Report CSV download started",
+                                    description: rec.original_filename,
+                                    variant: "info",
+                                    durationMs: 2600,
+                                  })
+                                }
+                              >
                                 <HugeiconsIcon icon={Download04Icon} size={14} />
                                 CSV
                               </a>

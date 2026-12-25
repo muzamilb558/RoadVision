@@ -6,6 +6,7 @@ import {
   ArrowLeft01Icon,
   Clock01Icon,
   CloudIcon,
+  Copy01Icon,
   Delete02Icon,
   Download04Icon,
   InformationCircleIcon,
@@ -20,6 +21,7 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
+import { useToast } from "@/components/ui/ToastProvider";
 import {
   fetchInspectionById,
   getInspectionReportDownloadUrl,
@@ -38,6 +40,7 @@ export function InspectionDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { removeInspection } = useInspection();
+  const { toast } = useToast();
 
   const [detail, setDetail] = useState<UnifiedInspectionDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,10 +67,18 @@ export function InspectionDetail() {
     if (!detail) return;
     setDeleting(true);
     try {
+      const removedName = detail.original_filename;
       await removeInspection(detail.id);
+      toast({
+        title: "Inspection deleted",
+        description: `Removed ${removedName} and its stored images.`,
+        variant: "success",
+      });
       navigate("/reports");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete inspection.");
+      const msg = err instanceof Error ? err.message : "Failed to delete inspection.";
+      setError(msg);
+      toast({ title: "Delete failed", description: msg, variant: "error" });
       setConfirmDelete(false);
     } finally {
       setDeleting(false);
@@ -141,7 +152,36 @@ export function InspectionDetail() {
             )}
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="font-mono">ID: {detail.id}</span>
+            <span className="inline-flex items-center gap-1.5 font-mono">
+              ID: {detail.id}
+              <button
+                type="button"
+                aria-label="Copy inspection ID"
+                title="Copy inspection ID"
+                onClick={() => {
+                  void navigator.clipboard
+                    ?.writeText(detail.id)
+                    .then(() =>
+                      toast({
+                        title: "Inspection ID copied",
+                        description: detail.id,
+                        variant: "info",
+                        durationMs: 2400,
+                      }),
+                    )
+                    .catch(() =>
+                      toast({
+                        title: "Copy failed",
+                        description: "Select and copy the ID manually.",
+                        variant: "error",
+                      }),
+                    );
+                }}
+                className="inline-flex size-6 items-center justify-center rounded border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+              >
+                <HugeiconsIcon icon={Copy01Icon} size={12} />
+              </button>
+            </span>
             <span className="inline-flex items-center gap-1">
               <HugeiconsIcon icon={Clock01Icon} size={13} />
               {formatTimestamp(detail.created_at)}
@@ -151,13 +191,35 @@ export function InspectionDetail() {
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 lg:mt-8">
           <Button asChild variant="outline" size="sm">
-            <a href={getInspectionReportDownloadUrl(detail.id, "csv")} download>
+            <a
+              href={getInspectionReportDownloadUrl(detail.id, "csv")}
+              download
+              onClick={() =>
+                toast({
+                  title: "CSV export started",
+                  description: detail.original_filename,
+                  variant: "info",
+                  durationMs: 2600,
+                })
+              }
+            >
               <HugeiconsIcon icon={Download04Icon} size={15} />
               Download CSV
             </a>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <a href={getInspectionReportDownloadUrl(detail.id, "json")} download>
+            <a
+              href={getInspectionReportDownloadUrl(detail.id, "json")}
+              download
+              onClick={() =>
+                toast({
+                  title: "JSON export started",
+                  description: detail.original_filename,
+                  variant: "info",
+                  durationMs: 2600,
+                })
+              }
+            >
               <HugeiconsIcon icon={Download04Icon} size={15} />
               Download JSON
             </a>

@@ -1,6 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Menu01Icon, Moon02Icon, Sun01Icon, Upload04Icon } from "@hugeicons/core-free-icons";
+import { EASE_OUT } from "@/components/motion/MotionPrimitives";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/useTheme";
 import { NAV_ITEMS } from "./Sidebar";
@@ -13,6 +15,7 @@ interface TopbarProps {
 export function Topbar({ onOpenMobile, statusSlot }: TopbarProps) {
   const { pathname } = useLocation();
   const { theme, toggleTheme } = useTheme();
+  const prefersReduced = useReducedMotion();
   const sectionLabel = pathname.startsWith("/inspections/")
     ? "Inspection Report"
     : (
@@ -48,9 +51,20 @@ export function Topbar({ onOpenMobile, statusSlot }: TopbarProps) {
           onClick={toggleTheme}
           aria-label={nextThemeLabel}
           title={nextThemeLabel}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary cursor-pointer"
+          className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary cursor-pointer"
         >
-          <HugeiconsIcon icon={theme === "dark" ? Sun01Icon : Moon02Icon} size={16} />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={theme}
+              initial={prefersReduced ? false : { rotate: -70, scale: 0.6, opacity: 0 }}
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { rotate: 70, scale: 0.6, opacity: 0 }}
+              transition={{ duration: prefersReduced ? 0 : 0.18, ease: EASE_OUT }}
+              className="flex items-center justify-center"
+            >
+              <HugeiconsIcon icon={theme === "dark" ? Sun01Icon : Moon02Icon} size={16} />
+            </motion.span>
+          </AnimatePresence>
         </button>
         {statusSlot}
         {pathname !== "/inspect" ? (

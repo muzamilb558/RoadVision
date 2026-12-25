@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -11,6 +12,7 @@ import {
   InformationCircleIcon,
   LaptopIcon,
 } from "@hugeicons/core-free-icons";
+import { AnimatedNumber, EASE_OUT } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,6 +48,7 @@ function scoreBarColor(priority: string): string {
 
 export function SeverityPrioritization() {
   const { inspections: contextInspections, overviewSummary, historyRevision } = useInspection();
+  const prefersReduced = useReducedMotion();
   const [allInspections, setAllInspections] = useState<UnifiedInspectionSummary[]>(contextInspections);
   const [totalCount, setTotalCount] = useState<number>(contextInspections.length);
   const [loadedPage, setLoadedPage] = useState(1);
@@ -434,7 +437,13 @@ export function SeverityPrioritization() {
               </CardContent>
             </Card>
           ) : recommendation ? (
-            <>
+            <motion.div
+              key={detail.id}
+              initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: prefersReduced ? 0 : 0.24, ease: EASE_OUT }}
+              className="flex flex-col gap-5"
+            >
               <section className="grid gap-4 lg:grid-cols-3">
                 <Card>
                   <CardHeader>
@@ -446,7 +455,7 @@ export function SeverityPrioritization() {
                   <CardContent className="flex flex-col gap-4">
                     <div className="flex items-end justify-between">
                       <div className="text-4xl font-semibold tracking-tight text-foreground tabular-nums">
-                        {detail.priority_score ?? 0}
+                        <AnimatedNumber value={detail.priority_score ?? 0} />
                         <span className="ml-1 text-base font-normal text-muted-foreground">
                           / 100
                         </span>
@@ -470,12 +479,15 @@ export function SeverityPrioritization() {
                         aria-valuemax={100}
                         className="h-3 w-full overflow-hidden rounded-full bg-secondary"
                       >
-                        <div
+                        <motion.div
+                          key={`bar-${detail.id}`}
+                          initial={prefersReduced ? false : { width: "0%" }}
+                          animate={{ width: `${detail.priority_score ?? 0}%` }}
+                          transition={{ duration: prefersReduced ? 0 : 0.55, ease: EASE_OUT }}
                           className={cn(
-                            "h-full rounded-full transition-all duration-300",
+                            "h-full rounded-full",
                             scoreBarColor(detail.priority_label ?? "None"),
                           )}
-                          style={{ width: `${detail.priority_score ?? 0}%` }}
                         />
                       </div>
                       <div className="mt-1.5 flex justify-between font-mono text-[10px] text-muted-foreground">
@@ -580,7 +592,7 @@ export function SeverityPrioritization() {
                   </CardContent>
                 </Card>
               ) : null}
-            </>
+            </motion.div>
           ) : null}
         </>
       ) : (

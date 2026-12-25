@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -6,6 +7,7 @@ import {
   File02Icon,
   Target02Icon,
 } from "@hugeicons/core-free-icons";
+import { AnimatedNumber, EASE_OUT } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +23,7 @@ interface DetectionSummaryCardProps {
 }
 
 export function DetectionSummaryCard({ prediction }: DetectionSummaryCardProps) {
+  const prefersReduced = useReducedMotion();
   const counts = new Map<string, { name: string; count: number; maxConf: number; severity: string }>();
 
   for (const det of prediction.detections) {
@@ -39,6 +42,11 @@ export function DetectionSummaryCard({ prediction }: DetectionSummaryCardProps) 
   }
 
   return (
+    <motion.div
+      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: prefersReduced ? 0 : 0.28, ease: EASE_OUT }}
+    >
     <Card>
       <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -94,13 +102,13 @@ export function DetectionSummaryCard({ prediction }: DetectionSummaryCardProps) 
           <div className="rounded-lg border border-border bg-background/60 p-4">
             <p className="text-xs text-muted-foreground">Total Detections</p>
             <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
-              {prediction.total_detections}
+              <AnimatedNumber value={prediction.total_detections} />
             </p>
           </div>
           <div className="rounded-lg border border-border bg-background/60 p-4">
             <p className="text-xs text-muted-foreground">Prototype Priority Score</p>
             <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
-              {prediction.priority_score}
+              <AnimatedNumber value={prediction.priority_score} />
               <span className="ml-1 text-sm font-normal text-muted-foreground">/ 100</span>
             </p>
           </div>
@@ -154,5 +162,6 @@ export function DetectionSummaryCard({ prediction }: DetectionSummaryCardProps) 
         )}
       </CardContent>
     </Card>
+    </motion.div>
   );
 }
