@@ -11,8 +11,11 @@ import {
   Download04Icon,
   InformationCircleIcon,
   LaptopIcon,
+  PrinterIcon,
 } from "@hugeicons/core-free-icons";
 import { ComparisonView } from "@/components/inspection/ComparisonView";
+import { InspectionPrintSheet } from "@/components/inspection/InspectionPrintSheet";
+import { fromUnifiedDetections } from "@/components/inspection/InteractiveBboxImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,6 +31,7 @@ import {
   resolveAssetUrl,
 } from "@/services/api";
 import type { UnifiedInspectionDetail } from "@/types/api";
+import { cn } from "@/lib/utils";
 import {
   formatBbox,
   formatConfidence,
@@ -47,6 +51,8 @@ export function InspectionDetail() {
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [hoveredDetId, setHoveredDetId] = useState<string | null>(null);
+  const [activeDetId, setActiveDetId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -124,9 +130,11 @@ export function InspectionDetail() {
   const isCloud = detail.severity_status === "not_assessed_experimental";
   const originalUrl = resolveAssetUrl(detail.original_image_url);
   const annotatedUrl = resolveAssetUrl(detail.annotated_image_url);
+  const overlayDetections = fromUnifiedDetections(detail.detections, isCloud);
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
+    <div className="flex flex-col gap-6 print:hidden">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1">
@@ -190,6 +198,15 @@ export function InspectionDetail() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 lg:mt-8">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+          >
+            <HugeiconsIcon icon={PrinterIcon} size={15} />
+            Print / PDF
+          </Button>
           <Button asChild variant="outline" size="sm">
             <a
               href={getInspectionReportDownloadUrl(detail.id, "csv")}
@@ -264,6 +281,11 @@ export function InspectionDetail() {
         originalUrl={originalUrl}
         annotatedUrl={annotatedUrl}
         totalDetections={detail.total_detections}
+        detections={overlayDetections}
+        activeDetectionId={activeDetId}
+        hoveredDetectionId={hoveredDetId}
+        onHoverDetection={setHoveredDetId}
+        onSelectDetection={setActiveDetId}
         annotatedDescription={`Stored annotated output from ${detail.model_name} (${detail.model_id})`}
         annotatedAlt={`Annotated output for ${detail.original_filename}`}
       />
@@ -322,8 +344,8 @@ export function InspectionDetail() {
         <CardHeader>
           <CardTitle>Persisted Detections ({detail.detections.length})</CardTitle>
           <CardDescription>
-            Original class labels preserved verbatim from {detail.model_provider}. Export this
-            inspection record as CSV or JSON using the buttons above.
+            Original class labels preserved verbatim from {detail.model_provider}. Export records as
+            CSV or JSON, or open any inspection to print a formatted PDF work order.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -346,8 +368,27 @@ export function InspectionDetail() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {detail.detections.map((det, idx) => (
-                  <TableRow key={det.id}>
+                {detail.detections.map((det, idx) => {
+                  const isFocused = (hoveredDetId ?? activeDetId) === det.id;
+                  return (
+                  <TableRow
+                    key={det.id}
+                    tabIndex={0}
+                    aria-selected={activeDetId === det.id}
+                    onMouseEnter={() => setHoveredDetId(det.id)}
+                    onMouseLeave={() => setHoveredDetId(null)}
+                    onClick={() => setActiveDetId(activeDetId === det.id ? null : det.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setActiveDetId(activeDetId === det.id ? null : det.id);
+                      }
+                    }}
+                    className={cn(
+                      "cursor-pointer transition-colors",
+                      isFocused && "bg-primary/14",
+                    )}
+                  >
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {idx + 1}
                     </TableCell>
@@ -377,7 +418,8 @@ export function InspectionDetail() {
                       {det.priority_weight !== null ? det.priority_weight : "—"}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}
@@ -427,5 +469,7 @@ export function InspectionDetail() {
         </div>
       </ModalDialog>
     </div>
+    <InspectionPrintSheet detail={detail} originalUrl={originalUrl} />
+    </>
   );
 }

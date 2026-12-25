@@ -29,7 +29,7 @@ export class ApiError extends Error {
 }
 
 export function resolveAssetUrl(relativeOrAbsoluteUrl: string): string {
-  if (/^https?:\/\//i.test(relativeOrAbsoluteUrl)) {
+  if (/^(?:https?:|data:|blob:)/i.test(relativeOrAbsoluteUrl)) {
     return relativeOrAbsoluteUrl;
   }
   const normalizedPath = relativeOrAbsoluteUrl.startsWith("/")

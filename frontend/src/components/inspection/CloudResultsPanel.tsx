@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -9,11 +10,13 @@ import {
   TestTube01Icon,
 } from "@hugeicons/core-free-icons";
 import { ComparisonView } from "@/components/inspection/ComparisonView";
+import { fromCloudDetections } from "@/components/inspection/InteractiveBboxImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CloudPredictionResponse } from "@/types/api";
+import { cn } from "@/lib/utils";
 import { formatBbox, formatConfidence, formatTimestamp } from "@/utils/formatting";
 
 interface CloudResultsPanelProps {
@@ -31,6 +34,10 @@ export function CloudResultsPanel({
   annotatedImageUrl,
   response,
 }: CloudResultsPanelProps) {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const overlayDets = fromCloudDetections(response.detections);
+
   return (
     <div className="flex flex-col gap-4">
       <div
@@ -70,6 +77,11 @@ export function CloudResultsPanel({
         originalUrl={originalPreviewUrl}
         annotatedUrl={annotatedImageUrl}
         totalDetections={response.total_detections}
+        detections={overlayDets}
+        activeDetectionId={activeId}
+        hoveredDetectionId={hoveredId}
+        onHoverDetection={setHoveredId}
+        onSelectDetection={setActiveId}
         annotatedDescription={`Experimental cloud predictions from ${response.model_id} (original labels)`}
         annotatedAlt={`Experimental cloud detection output for ${response.image_name}`}
       />
@@ -153,8 +165,28 @@ export function CloudResultsPanel({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {response.detections.map((det, index) => (
-                  <TableRow key={`${det.class_name}-${index}`}>
+                {response.detections.map((det, index) => {
+                  const rowId = `cloud-${index}`;
+                  const isFocused = (hoveredId ?? activeId) === rowId;
+                  return (
+                  <TableRow
+                    key={rowId}
+                    tabIndex={0}
+                    aria-selected={activeId === rowId}
+                    onMouseEnter={() => setHoveredId(rowId)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={() => setActiveId(activeId === rowId ? null : rowId)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setActiveId(activeId === rowId ? null : rowId);
+                      }
+                    }}
+                    className={cn(
+                      "cursor-pointer transition-colors",
+                      isFocused && "bg-sage/16",
+                    )}
+                  >
                     <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                       {index + 1}
                     </TableCell>
@@ -174,7 +206,8 @@ export function CloudResultsPanel({
                       <Badge variant="muted">Not assessed</Badge>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}

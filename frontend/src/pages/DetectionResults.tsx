@@ -11,6 +11,10 @@ import {
   Search01Icon,
   Target02Icon,
 } from "@hugeicons/core-free-icons";
+import {
+  InteractiveBboxImage,
+  fromUnifiedDetections,
+} from "@/components/inspection/InteractiveBboxImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,6 +50,11 @@ export function DetectionResults() {
   const [error, setError] = useState<string | null>(null);
   const [selectedRow, setSelectedRow] = useState<UnifiedDetectionRow | null>(null);
   const [previewKind, setPreviewKind] = useState<"annotated" | "original">("annotated");
+  const [natSize, setNatSize] = useState<{ id: string; w: number; h: number }>({
+    id: "",
+    w: 0,
+    h: 0,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,6 +108,13 @@ export function DetectionResults() {
 
   const localClasses = data?.available_local_classes ?? [];
   const cloudClasses = data?.available_cloud_classes ?? [];
+
+  const siblingOverlayDets = selectedRow && data
+    ? fromUnifiedDetections(
+        data.items.filter((row) => row.inspection_id === selectedRow.inspection_id),
+        selectedRow.inspection_mode === "experimental_cloud",
+      )
+    : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -469,17 +485,51 @@ export function DetectionResults() {
                     Original
                   </button>
                 </div>
-                <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border bg-background/70">
-                  <img
-                    src={resolveAssetUrl(
-                      previewKind === "annotated"
-                        ? selectedRow.annotated_image_url
-                        : selectedRow.original_image_url,
-                    )}
-                    alt={`${previewKind} image for ${selectedRow.original_filename}`}
-                    className="h-full w-full object-contain"
+                {previewKind === "annotated" ? (
+                  <InteractiveBboxImage
+                    key={selectedRow.inspection_id}
+                    originalUrl={resolveAssetUrl(selectedRow.original_image_url)}
+                    annotatedUrl={resolveAssetUrl(selectedRow.annotated_image_url)}
+                    imageName={selectedRow.original_filename}
+                    imageWidth={natSize.id === selectedRow.inspection_id ? natSize.w : 0}
+                    imageHeight={natSize.id === selectedRow.inspection_id ? natSize.h : 0}
+                    detections={siblingOverlayDets}
+                    activeDetectionId={selectedRow.id}
+                    onSelectDetection={(id) => {
+                      if (!id || !data) return;
+                      const match = data.items.find((r) => r.id === id);
+                      if (match) setSelectedRow(match);
+                    }}
+                    onImageLoad={(w, h) => {
+                      if (
+                        w > 0 &&
+                        h > 0 &&
+                        (natSize.id !== selectedRow.inspection_id || w !== natSize.w || h !== natSize.h)
+                      ) {
+                        setNatSize({ id: selectedRow.inspection_id, w, h });
+                      }
+                    }}
                   />
-                </div>
+                ) : (
+                  <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border bg-background/70">
+                    <img
+                      src={resolveAssetUrl(selectedRow.original_image_url)}
+                      alt={`Original image for ${selectedRow.original_filename}`}
+                      onLoad={(e) => {
+                        const w = e.currentTarget.naturalWidth;
+                        const h = e.currentTarget.naturalHeight;
+                        if (
+                          w > 0 &&
+                          h > 0 &&
+                          (natSize.id !== selectedRow.inspection_id || w !== natSize.w || h !== natSize.h)
+                        ) {
+                          setNatSize({ id: selectedRow.inspection_id, w, h });
+                        }
+                      }}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                )}
                 <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-background/50 p-3 text-xs">
                   <div className="flex justify-between gap-2">
                     <span className="text-muted-foreground">Model</span>

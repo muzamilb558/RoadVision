@@ -17,6 +17,7 @@ import { CloudConsentDialog } from "@/components/inspection/CloudConsentDialog";
 import { CloudResultsPanel } from "@/components/inspection/CloudResultsPanel";
 import { ComparisonView } from "@/components/inspection/ComparisonView";
 import { DetectionSummaryCard } from "@/components/inspection/DetectionSummaryCard";
+import { fromLocalDetections } from "@/components/inspection/InteractiveBboxImage";
 import {
   ImageDropzone,
   type SelectedImageMeta,
@@ -83,6 +84,8 @@ export function RoadInspection() {
 
   const [localResult, setLocalResult] = useState<LocalView | null>(null);
   const [cloudResult, setCloudResult] = useState<CloudView | null>(null);
+  const [localHoveredId, setLocalHoveredId] = useState<string | null>(null);
+  const [localActiveId, setLocalActiveId] = useState<string | null>(null);
 
   const committedUrlsRef = useRef<Set<string>>(new Set());
 
@@ -529,6 +532,11 @@ export function RoadInspection() {
             originalUrl={localResult.originalUrl}
             annotatedUrl={localResult.annotatedUrl}
             totalDetections={localResult.prediction.total_detections}
+            detections={fromLocalDetections(localResult.prediction.detections)}
+            activeDetectionId={localActiveId}
+            hoveredDetectionId={localHoveredId}
+            onHoverDetection={setLocalHoveredId}
+            onSelectDetection={setLocalActiveId}
           />
           <DetectionSummaryCard prediction={localResult.prediction} />
         </div>

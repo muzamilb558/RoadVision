@@ -295,3 +295,45 @@
   background-color: var(--border);
   border-radius: 9999px;
 }
+
+@page {
+  margin: 12mm;
+  size: auto;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body,
+  #root,
+  main {
+    background: #ffffff !important;
+    color: #111827 !important;
+    color-scheme: light !important;
+    min-height: 0 !important;
+  }
+
+  aside,
+  header:not(.rv-print-sheet header),
+  [aria-label="Notifications"],
+  [role="dialog"],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .rv-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+}
