@@ -359,6 +359,60 @@ export function InteractiveBboxSvg({
   );
 }
 
+export function DetectionFocusBar({
+  detection,
+  className,
+}: {
+  detection: OverlayDetection | null;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-focused-detection={detection ? detection.id : "none"}
+      className={cn(
+        "rv-table-scroll flex h-10 min-h-[40px] items-center justify-between gap-3 overflow-y-hidden whitespace-nowrap rounded-lg border border-border bg-card/95 px-3 text-[11px]",
+        className,
+      )}
+    >
+      {detection ? (
+        <>
+          <div className="flex min-w-0 shrink-0 items-center gap-2">
+            <span
+              className="size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: getDetectionColor(detection) }}
+              aria-hidden="true"
+            />
+            <span className="font-mono font-semibold text-foreground">{detection.label}</span>
+            {detection.displayName && detection.displayName !== detection.label ? (
+              <span className="text-muted-foreground">{detection.displayName}</span>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-3 font-mono text-muted-foreground">
+            <span>
+              Conf: <strong className="text-foreground">{formatConfidence(detection.confidence)}</strong>
+            </span>
+            <span>
+              BBox: <strong className="text-foreground">{formatBbox(detection.bbox)}</strong>
+            </span>
+            <span>
+              Severity:{" "}
+              <strong className="text-foreground">
+                {detection.severity ?? "Not assessed"}
+              </strong>
+            </span>
+          </div>
+        </>
+      ) : (
+        <span className="truncate text-muted-foreground">
+          Hover or click any bounding box or table row to inspect details
+        </span>
+      )}
+    </div>
+  );
+}
+
 interface InteractiveBboxImageProps {
   originalUrl: string;
   annotatedUrl?: string;
@@ -370,6 +424,7 @@ interface InteractiveBboxImageProps {
   showLabels?: boolean;
   useRawJpeg?: boolean;
   showToolbar?: boolean;
+  showFocusBar?: boolean;
   activeDetectionId?: string | null;
   hoveredDetectionId?: string | null;
   onHoverDetection?: (id: string | null) => void;
@@ -390,6 +445,7 @@ export function InteractiveBboxImage({
   showLabels: controlledLabels,
   useRawJpeg: controlledRaw,
   showToolbar = true,
+  showFocusBar = true,
   activeDetectionId = null,
   hoveredDetectionId = null,
   onHoverDetection,
@@ -501,35 +557,7 @@ export function InteractiveBboxImage({
         ) : null}
       </div>
 
-      {focusedDet ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/95 px-3 py-1.5 text-[11px]"
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className="size-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: getDetectionColor(focusedDet) }}
-              aria-hidden="true"
-            />
-            <span className="font-mono font-semibold text-foreground">{focusedDet.label}</span>
-            {focusedDet.displayName && focusedDet.displayName !== focusedDet.label ? (
-              <span className="text-muted-foreground">{focusedDet.displayName}</span>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-3 font-mono text-muted-foreground">
-            <span>Conf: <strong className="text-foreground">{formatConfidence(focusedDet.confidence)}</strong></span>
-            <span>BBox: <strong className="text-foreground">{formatBbox(focusedDet.bbox)}</strong></span>
-            <span>
-              Severity:{" "}
-              <strong className="text-foreground">
-                {focusedDet.severity ?? "Not assessed"}
-              </strong>
-            </span>
-          </div>
-        </div>
-      ) : null}
+      {showFocusBar && detections.length > 0 ? <DetectionFocusBar detection={focusedDet} /> : null}
     </div>
   );
 }

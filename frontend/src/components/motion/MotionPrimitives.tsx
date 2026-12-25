@@ -30,18 +30,10 @@ interface PageTransitionProps {
  * or duplicate H1 landmarks during rapid navigation.
  */
 export function PageTransition({ routeKey, children, className }: PageTransitionProps) {
-  const prefersReduced = useReducedMotion();
-
   return (
-    <motion.div
-      key={routeKey}
-      initial={prefersReduced ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: prefersReduced ? 0 : 0.22, ease: EASE_OUT }}
-      className={cn("min-w-0", className)}
-    >
+    <div key={routeKey} className={cn("rv-page-enter min-w-0", className)}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 

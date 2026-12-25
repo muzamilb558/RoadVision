@@ -154,42 +154,59 @@ export function ModeSelector({
         })}
       </div>
 
-      {/* Demoted secondary single-line Cloud Scan switch bar */}
+      {/* Optional Experimental Cloud Scan switch bar */}
       <div
         className={cn(
-          "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors",
+          "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-l-4 px-3.5 py-2 text-xs transition-colors",
           isCloud
-            ? "border-sage bg-sage/14 text-foreground"
-            : "border-border/80 bg-card/70 text-muted-foreground",
+            ? "border-warning/60 border-l-warning bg-warning/10 text-foreground"
+            : "border-border border-l-warning bg-card/90 text-foreground",
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <HugeiconsIcon icon={CloudIcon} size={14} className="shrink-0 text-sage-text" />
-          <span className="truncate">
-            {isCloud
-              ? "Optional Cloud Scan active (Road Damage DET · consent required · Not assessed)."
-              : "Need patching, rutting, or edge cracking? Switch to Optional Cloud Scan."}
-          </span>
+          <HugeiconsIcon icon={CloudIcon} size={15} className="shrink-0 text-warning-text" />
+          <p className="min-w-0 truncate">
+            <strong className="font-semibold text-foreground">
+              Optional Experimental Cloud (Roboflow API)
+            </strong>
+            <span className="text-muted-foreground">
+              {" "}
+              · Extra classes: patching, rutting, edge cracking
+            </span>
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Badge variant={cloudStatus?.configured ? "sage" : "muted"} className="text-[10px]">
             {cloudStatus === null ? "Cloud" : cloudStatus.configured ? "Ready" : "Key not set"}
           </Badge>
           {isCloud ? (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onChange("v1_dashcam")}
-              className="inline-flex h-6 items-center rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer disabled:opacity-50"
-            >
-              Return to local
-            </button>
+            <>
+              <button
+                type="button"
+                aria-pressed="true"
+                disabled={disabled}
+                onClick={() => onChange("experimental_cloud")}
+                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-warning bg-warning/18 px-2.5 text-[11px] font-semibold text-warning-text cursor-default disabled:opacity-50"
+              >
+                <HugeiconsIcon icon={CheckmarkCircle02Icon} size={13} />
+                Cloud Scan Active
+              </button>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onChange("v1_dashcam")}
+                className="inline-flex h-7 items-center rounded-md border border-border bg-card px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer disabled:opacity-50"
+              >
+                Return to local
+              </button>
+            </>
           ) : (
             <button
               type="button"
+              aria-pressed="false"
               disabled={disabled}
               onClick={() => onChange("experimental_cloud")}
-              className="inline-flex h-6 items-center rounded-md border border-sage/50 bg-sage/14 px-2 text-[11px] font-medium text-sage-text transition-colors hover:bg-sage/24 cursor-pointer disabled:opacity-50"
+              className="inline-flex h-7 items-center rounded-md border border-warning/75 bg-transparent px-2.5 text-[11px] font-semibold text-warning-text transition-colors hover:bg-warning/14 cursor-pointer disabled:opacity-50"
             >
               Switch to Cloud Scan
             </button>

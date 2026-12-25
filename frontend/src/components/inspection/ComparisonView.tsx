@@ -11,8 +11,8 @@ import {
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 import {
+  DetectionFocusBar,
   InteractiveBboxSvg,
-  getDetectionColor,
   type OverlayDetection,
 } from "@/components/inspection/InteractiveBboxImage";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { cn } from "@/lib/utils";
-import { formatBbox, formatConfidence } from "@/utils/formatting";
 
 interface ComparisonViewProps {
   imageName: string;
@@ -178,37 +177,10 @@ export function ComparisonView({
     </div>
   );
 
-  const focusedStatusBar = focusedDet ? (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/80 px-3 py-1.5 text-[11px]"
-    >
-      <div className="flex items-center gap-2">
-        <span
-          className="size-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: getDetectionColor(focusedDet) }}
-          aria-hidden="true"
-        />
-        <span className="font-mono font-semibold text-foreground">{focusedDet.label}</span>
-        {focusedDet.displayName && focusedDet.displayName !== focusedDet.label ? (
-          <span className="text-muted-foreground">{focusedDet.displayName}</span>
-        ) : null}
-      </div>
-      <div className="flex flex-wrap items-center gap-3 font-mono text-muted-foreground">
-        <span>
-          Conf: <strong className="text-foreground">{formatConfidence(focusedDet.confidence)}</strong>
-        </span>
-        <span>
-          BBox: <strong className="text-foreground">{formatBbox(focusedDet.bbox)}</strong>
-        </span>
-        <span>
-          Severity:{" "}
-          <strong className="text-foreground">{focusedDet.severity ?? "Not assessed"}</strong>
-        </span>
-      </div>
-    </div>
-  ) : null;
+  const focusedStatusBar =
+    detections.length > 0 ? (
+      <DetectionFocusBar detection={focusedDet} className="bg-background/80" />
+    ) : null;
 
   return (
     <>

@@ -374,8 +374,8 @@ export function InspectionDetail() {
         <CardHeader>
           <CardTitle>Persisted Detections ({detail.detections.length})</CardTitle>
           <CardDescription>
-            Original class labels preserved verbatim from {detail.model_provider}. Export records as
-            CSV or JSON, or open any inspection to print a formatted PDF work order.
+            Original class labels preserved verbatim from {detail.model_provider}. Use Print / PDF,
+            Download CSV, or Download JSON above to export this inspection.
           </CardDescription>
         </CardHeader>
         <CardContent>

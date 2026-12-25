@@ -459,7 +459,7 @@ export function DetectionResults() {
           </CardContent>
         </Card>
 
-        <Card className="h-fit">
+        <Card className="h-fit lg:sticky lg:top-16 lg:self-start lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm">Selected Detection Preview</CardTitle>
             <CardDescription className="truncate text-xs">
@@ -506,6 +506,7 @@ export function DetectionResults() {
                     imageWidth={natSize.id === selectedRow.inspection_id ? natSize.w : 0}
                     imageHeight={natSize.id === selectedRow.inspection_id ? natSize.h : 0}
                     detections={siblingOverlayDets}
+                    showFocusBar={false}
                     activeDetectionId={selectedRow.id}
                     onSelectDetection={(id) => {
                       if (!id || !data) return;

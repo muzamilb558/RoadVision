@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/hooks/useTheme";
+import { cn } from "@/lib/utils";
 import { resolveAssetUrl } from "@/services/api";
 import type { GeoInspectionItem } from "@/types/api";
 import { formatShortDate, getModeBadgeLabel } from "@/utils/formatting";
@@ -13,10 +14,17 @@ interface LeafletDamageMapProps {
   onSelectMarker: (id: string) => void;
 }
 
-const DARK_TILES = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-const LIGHT_TILES = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-const TILE_ATTR =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>';
+const CARTO_API_KEY = (import.meta.env.VITE_CARTO_API_KEY ?? "").trim();
+const USE_CARTO = CARTO_API_KEY.length > 0;
+
+const DARK_TILES = `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`;
+const LIGHT_TILES = `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`;
+const CARTO_ATTR =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/">CARTO</a>';
+
+const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const OSM_ATTR =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 function escapeHtml(text: string): string {
   return text
@@ -180,10 +188,11 @@ export function LeafletDamageMap({
     };
   }, []);
 
-  // Swap CartoDB basemap tile layer cleanly on theme switch.
+  // Mount zero-key OSM once (CSS handles dark mode) or swap CARTO layers on theme switch.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    if (!USE_CARTO && tileLayerRef.current) return;
 
     setTilesFailed(false);
     if (tileLayerRef.current) {
@@ -191,11 +200,16 @@ export function LeafletDamageMap({
       tileLayerRef.current = null;
     }
 
-    const layer = L.tileLayer(htmlTheme === "light" ? LIGHT_TILES : DARK_TILES, {
-      attribution: TILE_ATTR,
-      subdomains: "abcd",
-      maxZoom: 19,
-    });
+    const layer = USE_CARTO
+      ? L.tileLayer(htmlTheme === "light" ? LIGHT_TILES : DARK_TILES, {
+          attribution: CARTO_ATTR,
+          subdomains: "abcd",
+          maxZoom: 19,
+        })
+      : L.tileLayer(OSM_TILES, {
+          attribution: OSM_ATTR,
+          maxZoom: 19,
+        });
 
     let errCount = 0;
     layer.on("tileerror", () => {
@@ -297,7 +311,7 @@ export function LeafletDamageMap({
     <div className="relative h-full w-full overflow-hidden rounded-xl border border-border bg-background">
       <div
         ref={containerRef}
-        className="h-full min-h-[380px] w-full"
+        className={cn("h-full min-h-[380px] w-full", !USE_CARTO && "rv-osm-tiles")}
         aria-label="Interactive road damage GIS map"
       />
       {tilesFailed ? (
