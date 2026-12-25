@@ -33,18 +33,17 @@ export function AboutModel() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Model Information
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Verified technical profiles for both RoadVision inspection models. Publisher-reported
-            metrics are separated from our measured observations.
+            Verified technical specs, settings, and measured benchmarks for both inspection models.
           </p>
         </div>
-        <Badge variant="muted">Profiles last verified: 2026-12-22</Badge>
+        <Badge variant="muted" className="shrink-0">Profiles updated: 2026-12-25</Badge>
       </div>
 
       {/* SECTION 1: LOCAL YOLOv12s */}
@@ -89,8 +88,8 @@ export function AboutModel() {
             </div>
             <div className="rounded-lg border border-border bg-background/50 p-3.5 text-xs">
               <p className="text-muted-foreground">Measured GPU Latency</p>
-              <p className="mt-1 font-mono font-semibold text-foreground">25–50 ms/img</p>
-              <p className="mt-0.5 text-muted-foreground">Steady-state RTX 3050 (conf=0.25)</p>
+              <p className="mt-1 font-mono font-semibold text-foreground">24.0–24.1 ms p50</p>
+              <p className="mt-0.5 text-muted-foreground">RTX 3050 batch=1 (conf=0.25)</p>
             </div>
             <div className="rounded-lg border border-border bg-background/50 p-3.5 text-xs">
               <p className="text-muted-foreground">License</p>
@@ -112,9 +111,12 @@ export function AboutModel() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium text-foreground">Live checkpoint classes:</span>
                 {liveClasses.map(([idx, code]) => (
-                  <Badge key={idx} variant="secondary" className="font-mono text-[11px]">
+                  <span
+                    key={idx}
+                    className="inline-block cursor-default rounded-sm bg-secondary/70 px-2 py-0.5 font-mono text-[11px] text-muted-foreground select-text"
+                  >
                     {idx}: {code}
-                  </Badge>
+                  </span>
                 ))}
               </div>
             ) : null}
@@ -129,7 +131,7 @@ export function AboutModel() {
             </a>
           </div>
 
-          <Table>
+          <Table wrapperAriaLabel="Local YOLOv12s class mapping table">
             <TableHeader>
               <TableRow>
                 <TableHead>Code</TableHead>
@@ -158,16 +160,27 @@ export function AboutModel() {
 
           <div className="grid gap-3 md:grid-cols-2 text-xs">
             <div className="rounded-lg border border-border bg-background/50 p-3.5 text-muted-foreground">
-              <p className="mb-1 flex items-center gap-1.5 font-medium text-foreground">
+              <p className="mb-1.5 flex items-center gap-1.5 font-medium text-foreground">
                 <HugeiconsIcon icon={AiChipIcon} size={14} className="text-primary-text" />
-                Our Measured Observations (Phases 1 &amp; 5A)
+                Phase 6E Frozen Baseline Evaluation
               </p>
               <ul className="list-disc space-y-1 pl-4">
-                <li>11 detections across 7 Phase 1 test images; 0 FP on clean Czech control.</li>
-                <li>Detected damage on RDD2022 Japan/India dashcam samples.</li>
                 <li>
-                  Missed the large central pothole on close-up Kyiv, Montreal, and Potomac photos
-                  (even at diagnostic conf=0.05).
+                  <strong className="text-foreground">Close-up unseen Domain B (n=100, 156 potholes):</strong>{" "}
+                  Pothole recall <strong className="font-mono text-foreground">33.3%</strong> (52/156),{" "}
+                  AP@50 <strong className="font-mono text-foreground">40.1%</strong>, AP@50-95{" "}
+                  <strong className="font-mono text-foreground">20.5%</strong>, precision{" "}
+                  <span className="font-mono">67.5%</span>, large pothole recall{" "}
+                  <span className="font-mono">32.1%</span> (34/106).
+                </li>
+                <li>
+                  <strong className="text-foreground">Forward-facing Domain A (n=3,156):</strong>{" "}
+                  mAP@50 was <span className="font-mono">97.8%</span> (24.1 ms p50),{" "}
+                  <strong className="text-warning-text">likely reflecting RDD2022 training-split overlap</strong>{" "}
+                  — not an independent generalization result or accuracy score.
+                </li>
+                <li>
+                  Phase 1 sample check: 11 detections across 7 test images; 0 FP on clean Czech control.
                 </li>
               </ul>
             </div>
@@ -240,9 +253,12 @@ export function AboutModel() {
             </p>
             <div className="flex flex-wrap gap-1.5">
               {cloudClasses.map((cls) => (
-                <Badge key={cls} variant="secondary" className="font-mono text-[11px]">
+                <span
+                  key={cls}
+                  className="inline-block cursor-default rounded-sm bg-secondary/70 px-2 py-0.5 font-mono text-[11px] text-muted-foreground select-text"
+                >
                   {cls}
-                </Badge>
+                </span>
               ))}
             </div>
           </div>

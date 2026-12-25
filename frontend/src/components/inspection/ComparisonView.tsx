@@ -8,6 +8,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 
 interface ComparisonViewProps {
   imageName: string;
@@ -48,6 +49,7 @@ export function ComparisonView({
               type="button"
               variant="ghost"
               size="icon"
+              className="shrink-0"
               onClick={() => setLightbox({ src: originalUrl, label: `Original — ${imageName}` })}
               aria-label="Expand original image"
             >
@@ -83,6 +85,7 @@ export function ComparisonView({
                 type="button"
                 variant="ghost"
                 size="icon"
+                className="shrink-0"
                 onClick={() =>
                   setLightbox({ src: annotatedUrl, label: `Annotated — ${imageName}` })
                 }
@@ -112,23 +115,22 @@ export function ComparisonView({
         </Card>
       </div>
 
-      {lightbox ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
-          onClick={() => setLightbox(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <ModalDialog
+        open={Boolean(lightbox)}
+        onClose={() => setLightbox(null)}
+        ariaLabel={lightbox ? `Expanded image viewer: ${lightbox.label}` : "Expanded image viewer"}
+        backdropClassName="bg-black/80"
+        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl"
+      >
+        {lightbox ? (
+          <>
+            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
               <p className="truncate text-sm font-medium text-foreground">{lightbox.label}</p>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
+                className="shrink-0"
                 onClick={() => setLightbox(null)}
                 aria-label="Close image viewer"
               >
@@ -142,9 +144,9 @@ export function ComparisonView({
                 className="max-h-[78vh] w-auto object-contain"
               />
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </ModalDialog>
     </>
   );
 }

@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
@@ -115,7 +116,7 @@ export function InspectionDetail() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1">
             <Link to="/reports">
@@ -124,15 +125,15 @@ export function InspectionDetail() {
             </Link>
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-xl font-semibold tracking-tight text-foreground">
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">
               {detail.original_filename}
-            </h2>
+            </h1>
             <Badge variant={isCloud ? "sage" : "default"}>
               <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={12} />
               {isCloud ? "Cloud · Experimental" : "Local · YOLOv12s"}
             </Badge>
             {isCloud ? (
-              <Badge variant="muted">Severity Not Assessed</Badge>
+              <Badge variant="muted">Not assessed</Badge>
             ) : (
               <Badge variant={getPriorityBadgeVariant((detail.priority_label ?? "None") as "None" | "Informational" | "Low" | "Medium" | "High")}>
                 {detail.priority_label ?? "None"} ({detail.priority_score ?? 0}/100)
@@ -148,7 +149,7 @@ export function InspectionDetail() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:mt-8">
           <Button asChild variant="outline" size="sm">
             <a href={getInspectionReportDownloadUrl(detail.id, "csv")} download>
               <HugeiconsIcon icon={Download04Icon} size={15} />
@@ -269,7 +270,7 @@ export function InspectionDetail() {
               Zero detections recorded for this inspection.
             </div>
           ) : (
-            <Table>
+            <Table wrapperAriaLabel="Inspection detections table">
               <TableHeader>
                 <TableRow>
                   <TableHead>#</TableHead>
@@ -326,47 +327,43 @@ export function InspectionDetail() {
         </CardContent>
       </Card>
 
-      {confirmDelete ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => !deleting && setConfirmDelete(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-xl border border-destructive/40 bg-card p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+      <ModalDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        closeDisabled={deleting}
+        ariaLabelledBy="delete-detail-title"
+        className="w-full max-w-md rounded-xl border border-destructive/40 bg-card p-5 shadow-2xl"
+      >
+        <h2 id="delete-detail-title" className="text-base font-semibold text-foreground">
+          Delete Inspection Record?
+        </h2>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          This permanently deletes{" "}
+          <strong className="text-foreground">{detail.original_filename}</strong>, its{" "}
+          {detail.total_detections} detection record(s), and both stored image files from local
+          SQLite storage. Other inspections remain untouched.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={deleting}
+            onClick={() => setConfirmDelete(false)}
           >
-            <h3 className="text-base font-semibold text-foreground">Delete Inspection Record?</h3>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              This permanently deletes{" "}
-              <strong className="text-foreground">{detail.original_filename}</strong>, its{" "}
-              {detail.total_detections} detection record(s), and both stored image files from local
-              SQLite storage. Other inspections remain untouched.
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={deleting}
-                onClick={() => setConfirmDelete(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={deleting}
-                onClick={() => void handleDelete()}
-              >
-                {deleting ? "Deleting…" : "Confirm Delete"}
-              </Button>
-            </div>
-          </div>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={deleting}
+            onClick={() => void handleDelete()}
+          >
+            {deleting ? "Deleting…" : "Confirm Delete"}
+          </Button>
         </div>
-      ) : null}
+      </ModalDialog>
     </div>
   );
 }

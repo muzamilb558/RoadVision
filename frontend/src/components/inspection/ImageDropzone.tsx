@@ -59,9 +59,9 @@ export function ImageDropzone({
   onClear,
   onAnalyze,
   onValidationError,
-  dropzoneHint = "Accepts JPG, JPEG, or PNG images up to 15 MB. Forward-facing street or dashcam views yield the strongest detection accuracy.",
-  analyzeLabel = "Analyze Road",
-  analyzingLabel = "Analyzing with YOLOv12s…",
+  dropzoneHint = "JPG, JPEG, or PNG up to 15 MB. Forward-facing road views work best.",
+  analyzeLabel = "Analyze road",
+  analyzingLabel = "Analyzing road…",
   isCloudMode = false,
   analyzeDisabled = false,
 }: ImageDropzoneProps) {
@@ -115,27 +115,27 @@ export function ImageDropzone({
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
           className={cn(
-            "rv-dot-surface flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors",
+            "rv-dot-surface flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-7 text-center transition-colors",
             isDragging
               ? "border-sage bg-primary/14"
-              : "border-border hover:border-sage/55 hover:bg-secondary/25",
+              : "border-border hover:border-sage/70 hover:bg-secondary/25",
           )}
         >
-          <div className="mb-3 flex size-13 items-center justify-center rounded-xl bg-primary/22 text-primary-text">
-            <HugeiconsIcon icon={CloudUploadIcon} size={26} />
+          <div className="mb-2.5 flex size-11 items-center justify-center rounded-xl bg-primary/22 text-primary-text">
+            <HugeiconsIcon icon={CloudUploadIcon} size={23} />
           </div>
           <p className="text-sm font-semibold text-foreground">
-            Drag &amp; drop a road photograph here
+            Drag &amp; drop a road photo here
           </p>
           <p className="mt-1 max-w-md text-xs text-muted-foreground">{dropzoneHint}</p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
             <Button
               type="button"
-              variant="secondary"
+              variant="default"
               onClick={() => inputRef.current?.click()}
             >
               <HugeiconsIcon icon={FolderOpenIcon} size={17} />
-              Browse Image
+              Browse image
             </Button>
           </div>
         </div>
@@ -196,6 +196,7 @@ export function ImageDropzone({
                 type="button"
                 variant="ghost"
                 size="icon"
+                className="shrink-0"
                 disabled={isAnalyzing}
                 onClick={onClear}
                 aria-label="Remove selected image"
@@ -207,6 +208,7 @@ export function ImageDropzone({
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Button
                 type="button"
+                variant={isCloudMode ? "sage" : "default"}
                 size="lg"
                 disabled={isAnalyzing || analyzeDisabled}
                 onClick={onAnalyze}

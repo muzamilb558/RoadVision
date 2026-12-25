@@ -12,8 +12,9 @@ import { ComparisonView } from "@/components/inspection/ComparisonView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CloudPredictionResponse } from "@/types/api";
-import { formatConfidence, formatTimestamp } from "@/utils/formatting";
+import { formatBbox, formatConfidence, formatTimestamp } from "@/utils/formatting";
 
 interface CloudResultsPanelProps {
   id: string;
@@ -95,7 +96,7 @@ export function CloudResultsPanel({
               ) : null}
             </CardDescription>
           </div>
-          <Badge variant="muted">Severity Not Assessed</Badge>
+          <Badge variant="muted">Not assessed</Badge>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-5">
@@ -140,42 +141,42 @@ export function CloudResultsPanel({
               confidence 0.05). It targets close-up road-surface pothole viewpoints.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-                <thead className="border-b border-border bg-secondary/40 text-muted-foreground">
-                  <tr>
-                    <th className="px-3.5 py-2.5 font-medium">#</th>
-                    <th className="px-3.5 py-2.5 font-medium">Original Cloud Class</th>
-                    <th className="px-3.5 py-2.5 font-medium">Class ID</th>
-                    <th className="px-3.5 py-2.5 font-medium">Confidence</th>
-                    <th className="px-3.5 py-2.5 font-medium">Bounding Box [x1, y1, x2, y2]</th>
-                    <th className="px-3.5 py-2.5 font-medium">Severity</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {response.detections.map((det, index) => (
-                    <tr key={`${det.class_name}-${index}`} className="bg-background/40">
-                      <td className="px-3.5 py-2.5 font-mono text-muted-foreground">
-                        {index + 1}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-medium text-foreground">
-                        {det.class_name}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-muted-foreground">
-                        {det.class_id ?? "—"}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-foreground">
-                        {formatConfidence(det.confidence)}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-muted-foreground">
-                        [{det.bbox_xyxy.join(", ")}]
-                      </td>
-                      <td className="px-3.5 py-2.5 text-muted-foreground">Not assessed</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table wrapperAriaLabel="Cloud detection results table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>#</TableHead>
+                  <TableHead>Original Class</TableHead>
+                  <TableHead>Class ID</TableHead>
+                  <TableHead>Confidence</TableHead>
+                  <TableHead>Bounding Box [x1, y1, x2, y2]</TableHead>
+                  <TableHead>Severity</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {response.detections.map((det, index) => (
+                  <TableRow key={`${det.class_name}-${index}`}>
+                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {index + 1}
+                    </TableCell>
+                    <TableCell className="font-medium text-foreground">
+                      {det.class_name}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {det.class_id ?? "—"}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-foreground tabular-nums">
+                      {formatConfidence(det.confidence)}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {formatBbox(det.bbox_xyxy)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="muted">Not assessed</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
 
           <div className="flex items-start gap-2.5 rounded-lg border border-warning/25 bg-warning/8 p-3.5 text-xs leading-relaxed text-muted-foreground">

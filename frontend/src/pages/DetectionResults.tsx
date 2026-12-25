@@ -99,17 +99,16 @@ export function DetectionResults() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Detection Results
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Unified detection browser across both Local YOLOv12s and Cloud Road Damage DET —
-            original class labels preserved without mixing taxonomies.
+            Browse detections from both models — original class labels stay separate.
           </p>
         </div>
-        <Badge variant="muted">{data?.total ?? 0} total detections</Badge>
+        <Badge variant="muted" className="shrink-0">{data?.total ?? 0} total detections</Badge>
       </div>
 
       {/* Filters */}
@@ -147,7 +146,7 @@ export function DetectionResults() {
                   setPage(1);
                 }}
                 placeholder="e.g. pothole..."
-                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs text-foreground outline-none focus:border-ring"
+                className="h-9 w-full rounded-lg border border-input bg-background pl-8 pr-2.5 text-xs text-foreground focus:border-ring"
               />
             </div>
           </div>
@@ -164,7 +163,7 @@ export function DetectionResults() {
                 setClassFilter("");
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="">All Models</option>
               <option value="standard">Local YOLOv12s</option>
@@ -183,7 +182,7 @@ export function DetectionResults() {
                 setClassFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="">All Classes</option>
               {(modeFilter === "" || modeFilter === "standard") && localClasses.length > 0 ? (
@@ -224,7 +223,7 @@ export function DetectionResults() {
                 setPage(1);
               }}
               placeholder="e.g. 0.50"
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             />
           </div>
 
@@ -240,7 +239,7 @@ export function DetectionResults() {
                 setDateFrom(e.target.value);
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             />
           </div>
 
@@ -256,7 +255,7 @@ export function DetectionResults() {
                 setDateTo(e.target.value);
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             />
           </div>
         </CardContent>
@@ -308,16 +307,16 @@ export function DetectionResults() {
               />
             ) : (
               <>
-                <Table>
+                <Table wrapperAriaLabel="Detection results table">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Image &amp; Date</TableHead>
-                      <TableHead>Model</TableHead>
-                      <TableHead>Original Class</TableHead>
-                      <TableHead>Conf.</TableHead>
-                      <TableHead>BBox [x1,y1,x2,y2]</TableHead>
-                      <TableHead>Severity</TableHead>
-                      <TableHead />
+                      <TableHead className="px-2.5">Image</TableHead>
+                      <TableHead className="px-2.5">Model</TableHead>
+                      <TableHead className="px-2.5">Class</TableHead>
+                      <TableHead className="px-2.5">Conf.</TableHead>
+                      <TableHead className="hidden px-2.5 2xl:table-cell">BBox [x1,y1,x2,y2]</TableHead>
+                      <TableHead className="px-2.5">Severity</TableHead>
+                      <TableHead className="px-2.5 text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -327,27 +326,35 @@ export function DetectionResults() {
                       return (
                         <TableRow
                           key={det.id}
+                          tabIndex={0}
+                          aria-selected={active}
                           onClick={() => setSelectedRow(det)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedRow(det);
+                            }
+                          }}
                           className={cn(
-                            "cursor-pointer",
+                            "cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                             active && "bg-primary/14 hover:bg-primary/18",
                           )}
                         >
-                          <TableCell>
-                            <div className="max-w-[160px] truncate text-xs font-medium text-foreground">
+                          <TableCell className="px-2.5">
+                            <div className="max-w-[100px] truncate text-xs font-medium text-foreground" title={det.original_filename}>
                               {det.original_filename}
                             </div>
                             <div className="text-[10px] text-muted-foreground">
-                              {formatTimestamp(det.created_at)}
+                              {formatTimestamp(det.created_at).split(",")[0]}
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="px-2.5">
                             <Badge variant={isCloud ? "sage" : "default"}>
                               <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={11} />
                               {isCloud ? "Cloud" : "Local"}
                             </Badge>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="px-2.5">
                             <span className="font-mono text-xs font-medium text-primary-text">
                               {det.original_class_name}
                             </span>
@@ -357,27 +364,28 @@ export function DetectionResults() {
                               </span>
                             ) : null}
                           </TableCell>
-                          <TableCell className="font-mono text-xs tabular-nums">
+                          <TableCell className="px-2.5 font-mono text-xs tabular-nums">
                             {formatConfidence(det.confidence)}
                           </TableCell>
-                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                          <TableCell className="hidden px-2.5 font-mono text-[11px] text-muted-foreground 2xl:table-cell">
                             {formatBbox(det.bbox_xyxy)}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="px-2.5">
                             {det.severity_level ? (
                               <Badge variant={getSeverityBadgeVariant(det.severity_level)}>
                                 {det.severity_level}
                               </Badge>
                             ) : (
-                              <Badge variant="muted">Not Assessed</Badge>
+                              <Badge variant="muted">Not assessed</Badge>
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="px-2.5 text-right">
                             <Button
                               asChild
                               variant="ghost"
                               size="sm"
                               onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => e.stopPropagation()}
                             >
                               <Link to={`/inspections/${det.inspection_id}`}>Report</Link>
                             </Button>
@@ -430,27 +438,29 @@ export function DetectionResults() {
           <CardContent className="flex flex-col gap-3">
             {selectedRow ? (
               <>
-                <div className="flex gap-1.5">
+                <div className="flex gap-1.5" role="group" aria-label="Preview image mode">
                   <button
                     type="button"
+                    aria-pressed={previewKind === "annotated"}
                     onClick={() => setPreviewKind("annotated")}
                     className={cn(
-                      "flex-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                      "h-9 flex-1 rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer",
                       previewKind === "annotated"
                         ? "border-primary bg-primary/22 text-primary-text"
-                        : "border-border bg-background/60 text-muted-foreground",
+                        : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
                     )}
                   >
                     Annotated
                   </button>
                   <button
                     type="button"
+                    aria-pressed={previewKind === "original"}
                     onClick={() => setPreviewKind("original")}
                     className={cn(
-                      "flex-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                      "h-9 flex-1 rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer",
                       previewKind === "original"
                         ? "border-primary bg-primary/22 text-primary-text"
-                        : "border-border bg-background/60 text-muted-foreground",
+                        : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
                     )}
                   >
                     Original
@@ -483,9 +493,15 @@ export function DetectionResults() {
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Bounding Box</span>
+                    <span className="font-mono text-[11px] text-foreground">
+                      {formatBbox(selectedRow.bbox_xyxy)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
                     <span className="text-muted-foreground">Severity</span>
                     <span className="text-foreground">
-                      {selectedRow.severity_level ?? "Not Assessed"}
+                      {selectedRow.severity_level ?? "Not assessed"}
                     </span>
                   </div>
                 </div>

@@ -21,7 +21,7 @@ export function Topbar({ onOpenMobile, statusSlot }: TopbarProps) {
       ) ?? NAV_ITEMS[0]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border/80 bg-background/90 px-4 backdrop-blur-md md:px-6">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border/80 bg-background/95 px-4 backdrop-blur-md md:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
@@ -32,10 +32,10 @@ export function Topbar({ onOpenMobile, statusSlot }: TopbarProps) {
           <HugeiconsIcon icon={Menu01Icon} size={18} />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold text-foreground sm:text-base">
+          <p className="truncate text-sm font-semibold text-foreground sm:text-[15px]">
             {active.label}
-          </h1>
-          <p className="hidden truncate text-xs text-muted-foreground sm:block">
+          </p>
+          <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
             {active.subtitle}
           </p>
         </div>
@@ -45,7 +45,7 @@ export function Topbar({ onOpenMobile, statusSlot }: TopbarProps) {
         {statusSlot}
         {pathname !== "/inspect" ? (
           <Button asChild size="sm" className="h-9">
-            <Link to="/inspect">
+            <Link to="/inspect" aria-label="New Inspection">
               <HugeiconsIcon icon={Upload04Icon} size={16} />
               <span className="hidden sm:inline">New Inspection</span>
             </Link>

@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
@@ -112,18 +113,17 @@ export function InspectionReports() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Inspection Reports
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Persistent SQLite history covering both Local YOLOv12s and Experimental Cloud Road
-            Damage DET inspections. Survives browser refresh and backend restart.
+            Saved local and cloud inspection history with search, filters, and exports.
           </p>
         </div>
 
-        <Button asChild size="sm" variant={data && data.total > 0 ? "default" : "outline"}>
+        <Button asChild size="sm" className="shrink-0" variant={data && data.total > 0 ? "default" : "outline"}>
           <a href={exportCsvUrl} download>
             <HugeiconsIcon icon={Download04Icon} size={16} />
             Export Filtered CSV
@@ -166,7 +166,7 @@ export function InspectionReports() {
                   setPage(1);
                 }}
                 placeholder="Filename or UUID…"
-                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs text-foreground outline-none focus:border-ring"
+                className="h-9 w-full rounded-lg border border-input bg-background pl-8 pr-2.5 text-xs text-foreground focus:border-ring"
               />
             </div>
           </div>
@@ -182,7 +182,7 @@ export function InspectionReports() {
                 setModeFilter(e.target.value as "" | InspectionMode);
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="">All Models</option>
               <option value="standard">Local YOLOv12s</option>
@@ -201,7 +201,7 @@ export function InspectionReports() {
                 setStatusFilter(e.target.value as "" | InspectionStatus);
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="">All Statuses</option>
               <option value="completed">Completed</option>
@@ -221,7 +221,7 @@ export function InspectionReports() {
                 setDateFrom(e.target.value);
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             />
           </div>
 
@@ -237,7 +237,7 @@ export function InspectionReports() {
                 setDateTo(e.target.value);
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             />
           </div>
 
@@ -252,7 +252,7 @@ export function InspectionReports() {
                 setSort(e.target.value as "newest" | "oldest");
                 setPage(1);
               }}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -306,15 +306,15 @@ export function InspectionReports() {
             />
           ) : (
             <>
-              <Table>
+              <Table wrapperAriaLabel="Saved inspection reports table">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>ID &amp; Timestamp</TableHead>
+                    <TableHead>ID &amp; Date</TableHead>
                     <TableHead>Image</TableHead>
-                    <TableHead>Model / Provider</TableHead>
+                    <TableHead>Model</TableHead>
                     <TableHead>Det.</TableHead>
-                    <TableHead>Severity / Priority</TableHead>
-                    <TableHead>Report</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Images</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -328,13 +328,14 @@ export function InspectionReports() {
                             {rec.id.slice(0, 8)}…
                           </div>
                           <div className="text-[11px] text-muted-foreground">
-                            {formatTimestamp(rec.created_at)}
+                            {formatTimestamp(rec.created_at).split(",").slice(0, 2).join(",")}
                           </div>
                         </TableCell>
-                        <TableCell className="max-w-[180px] truncate font-medium text-foreground">
+                        <TableCell className="font-medium text-foreground">
                           <Link
                             to={`/inspections/${rec.id}`}
-                            className="hover:text-primary-text hover:underline"
+                            title={rec.original_filename}
+                            className="block max-w-[170px] truncate py-1 hover:text-primary-text hover:underline"
                           >
                             {rec.original_filename}
                           </Link>
@@ -342,18 +343,15 @@ export function InspectionReports() {
                         <TableCell>
                           <Badge variant={isCloud ? "sage" : "default"}>
                             <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={11} />
-                            {rec.model_name}
+                            {isCloud ? "Cloud DET" : "Local YOLO"}
                           </Badge>
-                          <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
-                            {rec.model_provider}
-                          </div>
                         </TableCell>
                         <TableCell className="font-mono text-xs tabular-nums">
                           {rec.total_detections}
                         </TableCell>
                         <TableCell>
                           {isCloud ? (
-                            <Badge variant="muted">Severity Not Assessed</Badge>
+                            <Badge variant="muted">Not assessed</Badge>
                           ) : (
                             <Badge
                               variant={getPriorityBadgeVariant(
@@ -370,7 +368,7 @@ export function InspectionReports() {
                               href={resolveAssetUrl(rec.annotated_image_url)}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-primary-text hover:underline"
+                              className="inline-flex min-h-[24px] items-center text-primary-text hover:underline"
                             >
                               Annotated
                             </a>
@@ -378,7 +376,7 @@ export function InspectionReports() {
                               href={resolveAssetUrl(rec.original_image_url)}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-muted-foreground hover:text-foreground hover:underline"
+                              className="inline-flex min-h-[24px] items-center text-muted-foreground hover:text-foreground hover:underline"
                             >
                               Original
                             </a>
@@ -450,18 +448,18 @@ export function InspectionReports() {
         </CardContent>
       </Card>
 
-      {deleteTarget ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => !deleting && setDeleteTarget(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-xl border border-destructive/40 bg-card p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-foreground">Delete Inspection Report?</h3>
+      <ModalDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        closeDisabled={deleting}
+        ariaLabelledBy="delete-report-title"
+        className="w-full max-w-md rounded-xl border border-destructive/40 bg-card p-5 shadow-2xl"
+      >
+        {deleteTarget ? (
+          <>
+            <h2 id="delete-report-title" className="text-base font-semibold text-foreground">
+              Delete Inspection Report?
+            </h2>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
               Permanently remove{" "}
               <strong className="text-foreground">{deleteTarget.original_filename}</strong> (
@@ -488,9 +486,9 @@ export function InspectionReports() {
                 {deleting ? "Deleting…" : "Confirm Delete"}
               </Button>
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </ModalDialog>
     </div>
   );
 }

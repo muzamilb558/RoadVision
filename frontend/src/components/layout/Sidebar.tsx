@@ -11,6 +11,7 @@ import {
   SidebarLeft01Icon,
   Target02Icon,
 } from "@hugeicons/core-free-icons";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { cn } from "@/lib/utils";
 
 export interface NavItemConfig {
@@ -24,44 +25,44 @@ export interface NavItemConfig {
 export const NAV_ITEMS: NavItemConfig[] = [
   {
     to: "/",
-    label: "Overview Dashboard",
+    label: "Overview",
     shortLabel: "Overview",
-    subtitle: "Unified persistent telemetry across local and cloud inspection modes",
+    subtitle: "Road damage metrics across local and cloud inspections",
     icon: DashboardSquare01Icon,
   },
   {
     to: "/inspect",
     label: "Road Inspection",
     shortLabel: "Inspection",
-    subtitle: "Local YOLOv12s default and opt-in experimental cloud pothole scan",
+    subtitle: "Inspect road photos locally or with optional cloud scan",
     icon: Camera01Icon,
   },
   {
     to: "/detections",
     label: "Detection Results",
     shortLabel: "Detections",
-    subtitle: "Browse detections from both models with original class labels",
+    subtitle: "Browse detections from both models with original labels",
     icon: Target02Icon,
   },
   {
     to: "/severity",
     label: "Severity Prioritization",
     shortLabel: "Severity",
-    subtitle: "Local prototype scores alongside unassessed experimental cloud records",
+    subtitle: "Local risk scores alongside unassessed cloud records",
     icon: BalanceScaleIcon,
   },
   {
     to: "/reports",
     label: "Inspection Reports",
     shortLabel: "Reports",
-    subtitle: "Persistent dual-model history with search, filters, and CSV/JSON exports",
+    subtitle: "Saved inspection history with filters and CSV/JSON exports",
     icon: File02Icon,
   },
   {
     to: "/model",
     label: "About the Model",
     shortLabel: "Model Info",
-    subtitle: "Technical profiles, verified metrics, licensing, and limitations for both models",
+    subtitle: "Model specs, verified benchmarks, licensing, and limitations",
     icon: AiChipIcon,
   },
 ];
@@ -156,7 +157,7 @@ export function Sidebar({
       >
         <div
           className={cn(
-            "flex h-16 shrink-0 items-center border-b border-sidebar-border px-4",
+            "flex h-14 shrink-0 items-center border-b border-sidebar-border px-4",
             collapsed ? "justify-center" : "justify-between",
           )}
         >
@@ -200,36 +201,38 @@ export function Sidebar({
       </aside>
 
       {/* Mobile slide-over drawer */}
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
-            <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
-              <BrandMark collapsed={false} />
-              <button
-                type="button"
-                onClick={onCloseMobile}
-                aria-label="Close navigation menu"
-                className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground cursor-pointer"
-              >
-                <HugeiconsIcon icon={Cancel01Icon} size={18} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <NavList collapsed={false} onNavigate={onCloseMobile} />
-            </div>
-            <div className="border-t border-sidebar-border p-3">
-              <div className="rounded-lg border border-border/80 bg-background/50 px-3 py-2.5 text-[11px] text-muted-foreground">
-                SQLite-backed dual-model history on localhost
+      <ModalDialog
+        open={mobileOpen}
+        onClose={onCloseMobile}
+        ariaLabel="Navigation menu"
+        backdropClassName="items-stretch justify-start bg-black/60 p-0 md:hidden"
+        className="flex h-full"
+      >
+        <aside className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
+          <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4">
+            <BrandMark collapsed={false} />
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close navigation menu"
+              className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground cursor-pointer"
+            >
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            <NavList collapsed={false} onNavigate={onCloseMobile} />
+          </div>
+          <div className="border-t border-sidebar-border p-3">
+            <div className="rounded-lg border border-border/80 bg-background/50 px-3 py-2.5">
+              <div className="text-xs font-medium text-foreground">Persistent Dual-Model</div>
+              <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                Saved locally in SQLite. Local YOLOv12s is default; cloud scans are opt-in.
               </div>
             </div>
-          </aside>
-        </div>
-      ) : null}
+          </div>
+        </aside>
+      </ModalDialog>
     </>
   );
 }

@@ -8,18 +8,15 @@ import {
   Camera01Icon,
   Clock01Icon,
   CloudIcon,
-  DashboardSquare01Icon,
-  Database01Icon,
+  Image01Icon,
   LaptopIcon,
   RefreshIcon,
-  ServerStack01Icon,
   Target02Icon,
 } from "@hugeicons/core-free-icons";
 import {
   CloudDamageCategoryChart,
   LocalDamageCategoryChart,
-  ModelDistributionChart,
-  SeverityDistributionChart,
+  LocalSeverityStackedBar,
 } from "@/components/dashboard/SessionCharts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,8 +25,14 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
+import { resolveAssetUrl } from "@/services/api";
+import type { OverallPriority, UnifiedInspectionSummary } from "@/types/api";
 import { cn } from "@/lib/utils";
-import { formatTimestamp, getPriorityBadgeVariant } from "@/utils/formatting";
+import {
+  formatShortDate,
+  formatShortFilename,
+  getPriorityBadgeVariant,
+} from "@/utils/formatting";
 
 interface KpiCardProps {
   label: string;
@@ -48,11 +51,9 @@ function KpiCard({
 }: KpiCardProps) {
   return (
     <Card>
-      <CardContent className="flex items-start justify-between gap-4 p-5">
+      <CardContent className="flex items-start justify-between gap-3 p-5">
         <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {label}
-          </p>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
           <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
             {value}
           </p>
@@ -66,17 +67,39 @@ function KpiCard({
   );
 }
 
+function InspectionThumb({ rec }: { rec: UnifiedInspectionSummary }) {
+  const [src, setSrc] = useState(() => resolveAssetUrl(rec.annotated_image_url));
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div className="flex h-8 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-muted-foreground">
+        <HugeiconsIcon icon={Image01Icon} size={14} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`Thumbnail for ${rec.original_filename}`}
+      onError={() => {
+        const fallback = resolveAssetUrl(rec.original_image_url);
+        if (src !== fallback) {
+          setSrc(fallback);
+        } else {
+          setFailed(true);
+        }
+      }}
+      className="h-8 w-11 shrink-0 rounded-md border border-border bg-background object-cover"
+    />
+  );
+}
+
 type ActivityFilter = "all" | "standard" | "experimental_cloud";
 
 export function Overview() {
-  const {
-    overviewSummary,
-    loadingHistory,
-    historyError,
-    refreshAll,
-    cloudStatus,
-    healthState: { health, connectionState, error, lastChecked, refresh },
-  } = useInspection();
+  const { overviewSummary, loadingHistory, historyError, refreshAll } = useInspection();
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
 
   const filteredRecent = useMemo(() => {
@@ -92,40 +115,34 @@ export function Overview() {
   const localDetections = overviewSummary?.local_detections ?? 0;
   const cloudDetections = overviewSummary?.cloud_detections ?? 0;
   const unassessedCloud = overviewSummary?.unassessed_cloud_inspections ?? 0;
-  const hasLocalSeverityData = Object.keys(overviewSummary?.severity_distribution_detections ?? {}).length > 0;
+  const sevCounts = overviewSummary?.severity_distribution_detections ?? {};
+  const highLocalDetections = sevCounts.High ?? 0;
+  const hasLocalSeverityData = Object.keys(sevCounts).length > 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Unified Inspection Overview
-          </h2>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Overview</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Persistent SQLite metrics across both Local YOLOv12s and Experimental Cloud Road Damage
-            DET inspections.
+            Saved results across local and optional cloud road inspections.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="sage">
-            <HugeiconsIcon icon={Database01Icon} size={12} />
-            Persistent SQLite
-          </Badge>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void refreshAll()}
-            disabled={loadingHistory}
-          >
-            <HugeiconsIcon
-              icon={RefreshIcon}
-              size={14}
-              className={loadingHistory ? "animate-spin" : undefined}
-            />
-            Refresh
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          onClick={() => void refreshAll()}
+          disabled={loadingHistory}
+        >
+          <HugeiconsIcon
+            icon={RefreshIcon}
+            size={14}
+            className={loadingHistory ? "animate-spin" : undefined}
+          />
+          Refresh
+        </Button>
       </div>
 
       {historyError ? (
@@ -139,144 +156,52 @@ export function Overview() {
       ) : null}
 
       {loadingHistory && !overviewSummary ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, i) => (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-28 w-full rounded-xl" />
           ))}
         </div>
       ) : (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard
-            label="Total Inspections"
+            label="High-severity detections (local)"
+            value={highLocalDetections}
+            note="Assessed local detections only"
+            icon={Alert02Icon}
+            accent="text-destructive-text bg-destructive/14"
+          />
+          <KpiCard
+            label="Inspections"
             value={totalInspections}
-            note={`${overviewSummary?.completed_inspections ?? 0} completed`}
+            note={`${localInspections} local · ${cloudInspections} cloud`}
             icon={Camera01Icon}
           />
           <KpiCard
-            label="Local YOLOv12s"
-            value={localInspections}
-            note={`${localDetections} detections · assessed`}
-            icon={LaptopIcon}
-            accent="text-primary-text bg-primary/22"
-          />
-          <KpiCard
-            label="Cloud Road DET"
-            value={cloudInspections}
-            note={`${cloudDetections} detections · experimental`}
-            icon={CloudIcon}
-            accent="text-sage-text bg-sage/14"
-          />
-          <KpiCard
-            label="Total Defects"
+            label="Detections"
             value={totalDetections}
-            note="Separate taxonomies"
+            note={`${localDetections} local · ${cloudDetections} cloud`}
             icon={Target02Icon}
             accent="text-foreground bg-secondary"
           />
           <KpiCard
-            label="Cloud Unassessed"
+            label="Not assessed"
             value={unassessedCloud}
-            note="Awaiting severity validation"
-            icon={Alert02Icon}
+            note="Cloud inspections excluded from severity"
+            icon={CloudIcon}
             accent="text-warning-text bg-warning/14"
           />
         </section>
       )}
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Model Usage Distribution</CardTitle>
-            <CardDescription>Share of persisted inspections by originating model.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {overviewSummary && overviewSummary.model_distribution.length > 0 ? (
-              <ModelDistributionChart items={overviewSummary.model_distribution} />
-            ) : (
-              <EmptyState
-                icon={DashboardSquare01Icon}
-                title="No inspections recorded yet"
-                description="Run a local or opt-in cloud inspection to populate model usage."
-                className="py-10"
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Local Severity Distribution</CardTitle>
-            <CardDescription>
-              Strictly assessed Local YOLOv12s detections (unassessed cloud records excluded).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {hasLocalSeverityData && overviewSummary ? (
-              <SeverityDistributionChart counts={overviewSummary.severity_distribution_detections} />
-            ) : (
-              <EmptyState
-                icon={Activity01Icon}
-                title="No assessed local severity data yet"
-                description="Complete a Standard YOLOv12s inspection to populate severity counts."
-                className="py-10"
-              />
-            )}
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Local RDD2022 Categories</CardTitle>
-            <CardDescription>
-              Native classes from YOLOv12s (D00, D10, D20, D40, Repair) — never mixed with cloud.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {localDetections > 0 && overviewSummary ? (
-              <LocalDamageCategoryChart counts={overviewSummary.local_category_counts} />
-            ) : (
-              <EmptyState
-                icon={LaptopIcon}
-                title="No local detections yet"
-                description="Local RDD2022 category counts appear here after Standard inspections."
-                className="py-10"
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Cloud Original Categories</CardTitle>
-            <CardDescription>
-              Raw classes from road-damage-det-us3xf/1 (preserved verbatim, separate chart).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {cloudDetections > 0 && overviewSummary ? (
-              <CloudDamageCategoryChart counts={overviewSummary.cloud_category_counts} />
-            ) : (
-              <EmptyState
-                icon={CloudIcon}
-                title="No cloud detections yet"
-                description="Opt-in experimental cloud detections appear separately here."
-                className="py-10"
-              />
-            )}
-          </CardContent>
-        </Card>
-      </section>
-
+      {/* Row 2: Recent inspections (2/3) + High/Medium/Low stacked bar (1/3) */}
       <section className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle>Recent Inspection Activity</CardTitle>
-              <CardDescription>Latest persisted records across both models.</CardDescription>
+              <CardTitle>Recent Inspections</CardTitle>
+              <CardDescription>Latest saved inspections from both models.</CardDescription>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter recent inspections">
               {(
                 [
                   { id: "all", label: "All" },
@@ -287,9 +212,10 @@ export function Overview() {
                 <button
                   key={tab.id}
                   type="button"
+                  aria-pressed={activityFilter === tab.id}
                   onClick={() => setActivityFilter(tab.id)}
                   className={cn(
-                    "rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                    "min-h-[32px] rounded-md border px-2.5 text-xs transition-colors cursor-pointer",
                     activityFilter === tab.id
                       ? "border-primary bg-primary/22 font-medium text-primary-text"
                       : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
@@ -310,15 +236,15 @@ export function Overview() {
           </CardHeader>
           <CardContent>
             {filteredRecent.length > 0 ? (
-              <Table>
+              <Table wrapperAriaLabel="Recent inspections table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Image</TableHead>
                     <TableHead>Model</TableHead>
-                    <TableHead>Det.</TableHead>
-                    <TableHead>Severity / Priority</TableHead>
-                    <TableHead>Analyzed</TableHead>
-                    <TableHead />
+                    <TableHead className="text-right">Count</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -326,34 +252,33 @@ export function Overview() {
                     const isCloud = rec.inspection_mode === "experimental_cloud";
                     return (
                       <TableRow key={rec.id}>
-                        <TableCell className="max-w-[180px] truncate font-medium text-foreground">
+                        <TableCell>
                           <Link
                             to={`/inspections/${rec.id}`}
-                            className="hover:text-primary-text hover:underline"
+                            title={rec.original_filename}
+                            className="flex items-center gap-2.5 font-medium text-foreground hover:text-primary-text hover:underline"
                           >
-                            {rec.original_filename}
+                            <InspectionThumb rec={rec} />
+                            <span className="max-w-[116px] truncate text-xs">
+                              {formatShortFilename(rec.original_filename, 16)}
+                            </span>
                           </Link>
                         </TableCell>
                         <TableCell>
                           <Badge variant={isCloud ? "sage" : "default"}>
-                            {isCloud ? "Cloud YOLOv8n" : "Local YOLOv12s"}
+                            {isCloud ? "Cloud" : "Local"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums">
+                        <TableCell className="text-right font-mono text-xs tabular-nums">
                           {rec.total_detections}
                         </TableCell>
                         <TableCell>
                           {isCloud ? (
-                            <Badge variant="muted">Not Assessed</Badge>
+                            <Badge variant="muted">Not assessed</Badge>
                           ) : (
                             <Badge
                               variant={getPriorityBadgeVariant(
-                                (rec.priority_label ?? "None") as
-                                  | "None"
-                                  | "Informational"
-                                  | "Low"
-                                  | "Medium"
-                                  | "High",
+                                (rec.priority_label ?? "None") as OverallPriority,
                               )}
                             >
                               {rec.priority_label ?? "None"} ({rec.priority_score ?? 0})
@@ -361,7 +286,7 @@ export function Overview() {
                           )}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {formatTimestamp(rec.created_at)}
+                          {formatShortDate(rec.created_at)}
                         </TableCell>
                         <TableCell className="text-right">
                           <Button asChild variant="ghost" size="sm">
@@ -381,7 +306,7 @@ export function Overview() {
                     ? "No inspections recorded yet"
                     : "No inspections for selected filter"
                 }
-                description="Run a road damage inspection to store persistent records and view them across every page."
+                description="Run a road damage inspection to see saved results here."
                 action={
                   <Button asChild size="sm">
                     <Link to="/inspect">Open Road Inspection</Link>
@@ -393,95 +318,74 @@ export function Overview() {
         </Card>
 
         <Card>
-          <CardHeader className="flex-row items-start justify-between gap-2">
-            <div>
-              <CardTitle>Backend &amp; Model Status</CardTitle>
-              <CardDescription>Live local + cloud configuration check.</CardDescription>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => void refresh()}
-              aria-label="Refresh backend status"
-            >
-              <HugeiconsIcon
-                icon={RefreshIcon}
-                size={16}
-                className={connectionState === "checking" ? "animate-spin" : undefined}
-              />
-            </Button>
+          <CardHeader>
+            <CardTitle>Local Severity Breakdown</CardTitle>
+            <CardDescription>
+              High, Medium, and Low detections from local inspections (cloud excluded).
+            </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            <div className="flex items-center justify-between rounded-lg border border-border bg-background/50 px-3.5 py-2.5">
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <HugeiconsIcon icon={ServerStack01Icon} size={15} />
-                FastAPI Backend
-              </span>
-              <Badge
-                variant={
-                  connectionState === "online"
-                    ? "success"
-                    : connectionState === "degraded"
-                      ? "warning"
-                      : connectionState === "checking"
-                        ? "muted"
-                        : "danger"
-                }
-              >
-                {connectionState === "online"
-                  ? "Connected"
-                  : connectionState === "degraded"
-                    ? "Degraded"
-                    : connectionState === "checking"
-                      ? "Checking"
-                      : "Offline"}
-              </Badge>
-            </div>
+          <CardContent>
+            {hasLocalSeverityData && overviewSummary ? (
+              <LocalSeverityStackedBar counts={sevCounts} />
+            ) : (
+              <EmptyState
+                icon={Activity01Icon}
+                title="No assessed local detections yet"
+                description="Complete a local inspection to see severity counts."
+                className="py-10"
+              />
+            )}
+          </CardContent>
+        </Card>
+      </section>
 
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background/50 px-3.5 py-2.5 text-xs">
-              <span className="text-muted-foreground">Local device</span>
-              <span className="font-mono font-medium text-foreground">
-                {health?.device ?? "—"}
-              </span>
-            </div>
+      {/* Row 3: Separate Local & Cloud horizontal bar charts */}
+      <section className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <HugeiconsIcon icon={LaptopIcon} size={18} className="text-primary-text" />
+              Local Damage Categories
+            </CardTitle>
+            <CardDescription>
+              Classes reported by the local model — kept separate from cloud results.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {localDetections > 0 && overviewSummary ? (
+              <LocalDamageCategoryChart counts={overviewSummary.local_category_counts} />
+            ) : (
+              <EmptyState
+                icon={LaptopIcon}
+                title="No local detections yet"
+                description="Local category counts appear here after standard inspections."
+                className="py-10"
+              />
+            )}
+          </CardContent>
+        </Card>
 
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background/50 px-3.5 py-2.5 text-xs">
-              <span className="text-muted-foreground">Cloud API key</span>
-              <Badge variant={cloudStatus?.configured ? "sage" : "muted"}>
-                {cloudStatus === null
-                  ? "Unknown"
-                  : cloudStatus.configured
-                    ? "Configured"
-                    : "Not set"}
-              </Badge>
-            </div>
-
-            <div className="rounded-lg border border-border bg-background/50 px-3.5 py-2.5 text-xs">
-              <div className="text-muted-foreground">Local Model</div>
-              <div className="mt-1 truncate font-mono font-medium text-foreground">
-                {health?.model_id ?? "rezzzq/yolo12s-road-damage-rdd2022"}
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-border bg-background/50 px-3.5 py-2.5 text-xs">
-              <div className="text-muted-foreground">Experimental Cloud Model</div>
-              <div className="mt-1 truncate font-mono font-medium text-foreground">
-                {cloudStatus?.model_id ?? "road-damage-det-us3xf/1"}
-              </div>
-            </div>
-
-            {error ? (
-              <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive-text">
-                {error}
-              </p>
-            ) : null}
-
-            {lastChecked ? (
-              <p className="text-[11px] text-muted-foreground">
-                Last checked: {formatTimestamp(lastChecked)}
-              </p>
-            ) : null}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <HugeiconsIcon icon={CloudIcon} size={18} className="text-sage-text" />
+              Cloud Damage Categories
+            </CardTitle>
+            <CardDescription>
+              Raw labels reported by the optional cloud scan — not assessed for severity.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {cloudDetections > 0 && overviewSummary ? (
+              <CloudDamageCategoryChart counts={overviewSummary.cloud_category_counts} />
+            ) : (
+              <EmptyState
+                icon={CloudIcon}
+                title="No cloud detections yet"
+                description="Optional cloud scan detections appear separately here."
+                className="py-10"
+              />
+            )}
           </CardContent>
         </Card>
       </section>

@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
+  ArrowDown01Icon,
+  ArrowRight01Icon,
+  ArrowUp01Icon,
   CheckmarkCircle02Icon,
   Clock01Icon,
   CloudIcon,
@@ -10,7 +13,6 @@ import {
   Image01Icon,
   LockIcon,
   RefreshIcon,
-  TestTube01Icon,
 } from "@hugeicons/core-free-icons";
 import { CloudConsentDialog } from "@/components/inspection/CloudConsentDialog";
 import { CloudResultsPanel } from "@/components/inspection/CloudResultsPanel";
@@ -37,7 +39,11 @@ import type {
   InspectionMode,
   PredictionResponse,
 } from "@/types/api";
-import { formatTimestamp, getPriorityBadgeVariant } from "@/utils/formatting";
+import {
+  formatShortDate,
+  formatShortFilename,
+  getPriorityBadgeVariant,
+} from "@/utils/formatting";
 
 interface LocalView {
   id: string;
@@ -71,6 +77,7 @@ export function RoadInspection() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [cloudDetailsOpen, setCloudDetailsOpen] = useState(false);
 
   const [localResult, setLocalResult] = useState<LocalView | null>(null);
   const [cloudResult, setCloudResult] = useState<CloudView | null>(null);
@@ -230,30 +237,30 @@ export function RoadInspection() {
   const recentHistory = inspections.slice(0, 6);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Road Inspection Workspace
-          </h2>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Road Inspection
+          </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {isCloudMode
-              ? "Opt-in experimental close-up pothole scan via Roboflow Serverless Cloud API."
-              : "Upload a road photograph to run real YOLOv12s inference via the local FastAPI backend."}
+              ? "Optional external scan for close-up potholes — results stay not assessed."
+              : "Upload a road photo to detect damage locally on this computer."}
           </p>
         </div>
         {!isCloudMode ? (
           health?.model_available ? (
-            <Badge variant="success">Ready on {health.device}</Badge>
+            <Badge variant="success" className="shrink-0">Local ready</Badge>
           ) : connectionState === "offline" ? (
-            <Badge variant="danger">Backend offline</Badge>
+            <Badge variant="danger" className="shrink-0">Backend offline</Badge>
           ) : null
         ) : cloudStatus?.configured ? (
-          <Badge variant="sage">Cloud Key Configured</Badge>
+          <Badge variant="sage" className="shrink-0">Cloud ready</Badge>
         ) : cloudStatus ? (
-          <Badge variant="danger">ROBOFLOW_API_KEY Missing</Badge>
+          <Badge variant="danger" className="shrink-0">Cloud unavailable</Badge>
         ) : (
-          <Badge variant="muted">Checking cloud config…</Badge>
+          <Badge variant="muted" className="shrink-0">Checking cloud…</Badge>
         )}
       </div>
 
@@ -268,137 +275,149 @@ export function RoadInspection() {
             className="mt-0.5 shrink-0 text-destructive-text"
           />
           <div>
-            <p className="font-medium">Cannot reach local FastAPI server</p>
+            <p className="font-medium">Cannot reach local backend</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Start the backend with{" "}
-              <code className="font-mono text-foreground">
-                .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --app-dir backend
-              </code>
-              .
+              Start the FastAPI backend server to run inspections or load saved history.
             </p>
           </div>
         </div>
       ) : null}
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Select Inspection Mode</CardTitle>
-          <CardDescription>
-            Every completed inspection is saved automatically to local SQLite history with its
-            originating model preserved. Models never switch silently or auto-fallback.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ModeSelector
-            mode={mode}
-            onChange={handleModeChange}
-            disabled={isAnalyzing}
-            localModelAvailable={Boolean(health?.model_available)}
-            localDevice={health?.device}
-            cloudStatus={cloudStatus}
-          />
-        </CardContent>
-      </Card>
+      <section aria-label="Choose inspection mode">
+        <ModeSelector
+          mode={mode}
+          onChange={handleModeChange}
+          disabled={isAnalyzing}
+          localModelAvailable={Boolean(health?.model_available)}
+          localDevice={health?.device}
+          cloudStatus={cloudStatus}
+        />
+      </section>
 
       {isCloudMode ? (
-        <Card className="border-sage/35 bg-sage/6">
-          <CardHeader className="flex-col gap-3 pb-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
-                <HugeiconsIcon icon={TestTube01Icon} size={17} className="text-sage-text" />
-                Experimental Cloud Model Notice
-                <Badge variant="warning">Close-Up Domain Only</Badge>
-              </CardTitle>
-              <CardDescription className="mt-1 text-xs leading-relaxed">
-                Uses <strong className="text-foreground">Road Damage DET</strong> (
-                <code className="font-mono">
-                  {cloudStatus?.model_id ?? "road-damage-det-us3xf/1"}
-                </code>
-                , {cloudStatus?.model_architecture ?? "YOLOv8n"}) via Roboflow Serverless Cloud.
-              </CardDescription>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={cloudStatusLoading}
-              onClick={() => void refreshCloudStatus()}
-            >
+        <div className="rounded-xl border border-sage/45 bg-sage/8 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex min-w-0 items-start gap-2 text-foreground">
               <HugeiconsIcon
-                icon={RefreshIcon}
-                size={14}
-                className={cloudStatusLoading ? "animate-spin" : undefined}
+                icon={Globe02Icon}
+                size={15}
+                className="mt-0.5 shrink-0 text-warning-text"
               />
-              Refresh Status
-            </Button>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-xs">
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <div className="flex items-start gap-2 rounded-lg border border-border bg-background/60 p-3">
+              <span>
+                Your photo is sent to an <strong>external service</strong> only after you confirm.
+                Results are saved as <strong>Not assessed</strong>.
+              </span>
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={cloudDetailsOpen}
+                aria-controls="cloud-notice-details"
+                onClick={() => setCloudDetailsOpen((prev) => !prev)}
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer"
+              >
+                Details
                 <HugeiconsIcon
-                  icon={Globe02Icon}
-                  size={15}
-                  className="mt-0.5 shrink-0 text-warning-text"
+                  icon={cloudDetailsOpen ? ArrowUp01Icon : ArrowDown01Icon}
+                  size={13}
                 />
-                <span className="text-muted-foreground">
-                  <strong className="text-foreground">External processing:</strong> Selected images
-                  leave this device only after explicit consent, and the result is stored locally in
-                  SQLite history.
-                </span>
-              </div>
-              <div className="flex items-start gap-2 rounded-lg border border-border bg-background/60 p-3">
-                <HugeiconsIcon icon={LockIcon} size={15} className="mt-0.5 shrink-0 text-sage-text" />
-                <span className="text-muted-foreground">
-                  <strong className="text-foreground">API status:</strong>{" "}
-                  {cloudStatusError
-                    ? cloudStatusError
-                    : cloudStatus?.configured
-                      ? "Server-side ROBOFLOW_API_KEY detected (value never exposed)."
-                      : cloudStatus
-                        ? "ROBOFLOW_API_KEY is missing in backend .env."
-                        : "Checking backend configuration…"}
-                </span>
-              </div>
+              </button>
             </div>
+          </div>
 
-            <div className="flex flex-col gap-1.5">
-              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                Supported Original Cloud Classes (7)
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  cloudStatus?.supported_classes ?? [
-                    "pothole",
-                    "alligator cracking",
-                    "edge cracking",
-                    "longitudinal cracking",
-                    "patching",
-                    "rutting",
-                    "transverse cracking",
-                  ]
-                ).map((cls) => (
-                  <Badge key={cls} variant="secondary" className="font-mono text-[11px]">
-                    {cls}
-                  </Badge>
-                ))}
+          {cloudDetailsOpen ? (
+            <div
+              id="cloud-notice-details"
+              className="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-start gap-2 text-muted-foreground">
+                  <HugeiconsIcon icon={LockIcon} size={14} className="mt-0.5 shrink-0 text-sage-text" />
+                  <span>
+                    <strong className="text-foreground">Connection status:</strong>{" "}
+                    {cloudStatusError
+                      ? cloudStatusError
+                      : cloudStatus?.configured
+                        ? "Configured on server (credentials stay hidden)."
+                        : cloudStatus
+                          ? "External scan service is not configured on the backend."
+                          : "Checking connection…"}
+                  </span>
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={cloudStatusLoading}
+                    onClick={() => void refreshCloudStatus()}
+                  >
+                    <HugeiconsIcon
+                      icon={RefreshIcon}
+                      size={13}
+                      className={cloudStatusLoading ? "animate-spin" : undefined}
+                    />
+                    Refresh
+                  </Button>
+                  <Link
+                    to="/model"
+                    className="text-xs font-medium text-primary-text hover:underline"
+                  >
+                    Model specs &amp; limits
+                  </Link>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Labels this scan can return (read-only reference):
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    cloudStatus?.supported_classes ?? [
+                      "pothole",
+                      "alligator cracking",
+                      "edge cracking",
+                      "longitudinal cracking",
+                      "patching",
+                      "rutting",
+                      "transverse cracking",
+                    ]
+                  ).map((cls) => (
+                    <span
+                      key={cls}
+                      className="inline-block cursor-default rounded-sm bg-secondary/70 px-2 py-0.5 font-mono text-[11px] text-muted-foreground select-text"
+                    >
+                      {cls}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          ) : null}
+        </div>
       ) : null}
 
       <Card>
-        <CardHeader>
-          <CardTitle>
-            {isCloudMode ? "Upload Close-Up Road Photograph" : "Upload Road Photograph"}
-          </CardTitle>
+        <CardHeader className="pb-3 pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <CardTitle>
+              {isCloudMode ? "Upload close-up photo" : "Upload road photo"}
+            </CardTitle>
+            <Link
+              to="/model"
+              className="text-xs text-muted-foreground hover:text-primary-text hover:underline"
+            >
+              View model settings
+            </Link>
+          </div>
           <CardDescription>
             {isCloudMode
-              ? "Supported formats: JPG, JPEG, PNG (max 15 MB). Defaults: confidence 0.25, IoU 0.45. Confirmation dialog appears before every external upload."
-              : "Supported formats: JPG, JPEG, PNG (max 15 MB). Uses default backend parameters: confidence 0.25, IoU 0.45, image size 640px."}
+              ? "JPG, JPEG, or PNG up to 15 MB. You will confirm before any external upload."
+              : "JPG, JPEG, or PNG up to 15 MB. Saved automatically to inspection history."}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-3 pb-4">
           <ImageDropzone
             selected={selected}
             isAnalyzing={isAnalyzing}
@@ -411,14 +430,14 @@ export function RoadInspection() {
             }}
             isCloudMode={isCloudMode}
             analyzeDisabled={isCloudMode && cloudStatus !== null && !cloudStatus.configured}
-            analyzeLabel={isCloudMode ? "Run Experimental Cloud Scan" : "Analyze Road"}
+            analyzeLabel={isCloudMode ? "Run close-up cloud scan" : "Analyze road"}
             analyzingLabel={
-              isCloudMode ? "Calling Roboflow Cloud API…" : "Analyzing with YOLOv12s…"
+              isCloudMode ? "Running cloud scan…" : "Analyzing road…"
             }
             dropzoneHint={
               isCloudMode
-                ? "Accepts JPG, JPEG, or PNG images up to 15 MB. Best suited for close-up ground-level pothole photographs; nothing is uploaded until you confirm."
-                : "Accepts JPG, JPEG, or PNG images up to 15 MB. Forward-facing street or dashcam views yield the strongest detection accuracy."
+                ? "Close-up pothole photos work best. Nothing leaves this computer until you confirm."
+                : "Street or dashcam views work best. Photos stay strictly on this computer."
             }
           />
 
@@ -504,32 +523,54 @@ export function RoadInspection() {
 
       {recentHistory.length > 0 ? (
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <HugeiconsIcon icon={Clock01Icon} size={16} className="text-muted-foreground" />
-              Recent Saved Inspections ({inspections.length})
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Click any record to open its full persisted report (both models).
-            </CardDescription>
+          <CardHeader className="flex-row items-center justify-between gap-2 pb-3 pt-4">
+            <div className="min-w-0">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <HugeiconsIcon icon={Clock01Icon} size={16} className="text-muted-foreground" />
+                Recent inspections ({inspections.length})
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Click any item to open its saved report.
+              </CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
+              <Link to="/reports">
+                View all reports
+                <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
+              </Link>
+            </Button>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
+          <CardContent className="flex flex-wrap gap-2 pb-4">
             {recentHistory.map((rec) => {
               const isCloud = rec.inspection_mode === "experimental_cloud";
               return (
                 <Link
                   key={rec.id}
                   to={`/inspections/${rec.id}`}
-                  className="flex items-center gap-2 rounded-lg border border-border bg-background/50 px-3 py-1.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
+                  title={rec.original_filename}
+                  className="inline-flex min-h-[34px] items-center gap-2 rounded-lg border border-border bg-background/50 px-3 py-1.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
                 >
-                  <span className="max-w-[160px] truncate font-medium text-foreground">
-                    {rec.original_filename}
+                  <span className="max-w-[140px] truncate font-medium text-foreground">
+                    {formatShortFilename(rec.original_filename, 18)}
                   </span>
-                  <Badge variant={isCloud ? "sage" : getPriorityBadgeVariant((rec.priority_label ?? "None") as "None" | "Informational" | "Low" | "Medium" | "High")}>
-                    {isCloud ? "Cloud" : `${rec.total_detections}`}
+                  <Badge
+                    variant={
+                      isCloud
+                        ? "sage"
+                        : getPriorityBadgeVariant(
+                            (rec.priority_label ?? "None") as
+                              | "None"
+                              | "Informational"
+                              | "Low"
+                              | "Medium"
+                              | "High",
+                          )
+                    }
+                  >
+                    {isCloud ? `Cloud · ${rec.total_detections}` : `Local · ${rec.total_detections}`}
                   </Badge>
                   <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                    {formatTimestamp(rec.created_at)}
+                    {formatShortDate(rec.created_at)}
                   </span>
                 </Link>
               );

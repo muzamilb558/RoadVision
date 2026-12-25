@@ -63,6 +63,7 @@
 /* Approved Caledon Green Light Mode Palette (if `.dark` class is removed) */
 :root,
 .light {
+  color-scheme: light;
   --radius: 0.625rem;
 
   --background: #f5f8f4;
@@ -76,7 +77,8 @@
   --primary-hover: #2f5d40;
   /* #FFFFFF on #38664A = 6.63:1 (passes WCAG AA+). */
   --primary-foreground: #ffffff;
-  --primary-text: #38664a;
+  /* #234931 on tinted primary/22 (#DCE7E0) & active nav (#BED0C5) >= 5.5:1 (passes WCAG AA+). */
+  --primary-text: #234931;
 
   /* Accent green (#477659) for secondary brand emphasis in light mode. */
   --sage: #477659;
@@ -91,32 +93,35 @@
   --secondary: #eaf1ea;
   --secondary-foreground: #17251b;
   --muted: #eaf1ea;
-  --muted-foreground: #526357;
+  --muted-foreground: #46574b;
   --accent: #eaf1ea;
   --accent-foreground: #17251b;
 
   --destructive: #dc2626;
   /* #FFFFFF on #DC2626 = 4.83:1 (passes WCAG AA). */
   --destructive-foreground: #ffffff;
-  --destructive-text: #b91c1c;
+  --destructive-text: #991b1b;
 
   --success: #16a34a;
-  --success-text: #15803d;
+  /* Darker shade for >= 5.1:1 on tinted success/14 badge background. */
+  --success-text: #166534;
 
   --warning: #d97706;
-  --warning-text: #b45309;
+  /* Darker shade for >= 5.4:1 on tinted warning/14 badge background. */
+  --warning-text: #92400e;
 
   --info: #0284c7;
-  --info-text: #0369a1;
+  --info-text: #075985;
 
-  --border: #cedccf;
-  --input: #cedccf;
-  --ring: #38664a;
+  /* WCAG 1.4.11 non-text UI contrast >= 3.0:1 on #FFFFFF and #F5F8F4. */
+  --border: #768a7a;
+  --input: #6b8070;
+  --ring: #2f5d40;
 
   --sidebar: #eaf1ea;
   --sidebar-foreground: #17251b;
-  --sidebar-accent: #dfeae0;
-  --sidebar-border: #cedccf;
+  --sidebar-accent: #d9e5da;
+  --sidebar-border: #899d8d;
 
   --chart-1: #2f5d40;
   --chart-2: #38664a;
@@ -126,8 +131,8 @@
   --chart-6: #466b54;
   --chart-7: #6b8073;
   --chart-cloud-slice: #6d9477;
-  --chart-grid: rgba(23, 37, 27, 0.09);
-  --chart-axis: #526357;
+  --chart-grid: rgba(23, 37, 27, 0.12);
+  --chart-axis: #3d4e42;
   --chart-cursor: rgba(56, 102, 74, 0.08);
   --chart-slice-stroke: #ffffff;
 
@@ -136,6 +141,7 @@
 
 /* RoadVision Approved Dark Palette: Caledon Green (Forest, Caledon, Sage & Eucalyptus) */
 .dark {
+  color-scheme: dark;
   --radius: 0.625rem;
 
   --background: #0d1712;
@@ -186,15 +192,16 @@
   --info: #0ea5e9;
   --info-text: #38bdf8;
 
-  --border: #2b4435;
-  --input: #2b4435;
+  /* WCAG 1.4.11 non-text UI contrast >= 3.0:1 on #0D1712 and #14231B. */
+  --border: #557863;
+  --input: #5e826c;
   /* #8FAF96 on #0D1712 = 7.61:1 and on #14231B = 6.80:1 for crisp keyboard focus. */
   --ring: #8faf96;
 
   --sidebar: #101d15;
   --sidebar-foreground: #f1f5f0;
   --sidebar-accent: #1e3226;
-  --sidebar-border: #2b4435;
+  --sidebar-border: #3a5746;
 
   --chart-1: #477659;
   --chart-2: #63936e;
@@ -209,7 +216,7 @@
   --chart-cursor: rgba(143, 175, 150, 0.12);
   --chart-slice-stroke: #14231b;
 
-  --card-shadow: 0 1px 2px rgba(6, 12, 9, 0.55), 0 0 0 1px rgba(43, 68, 53, 0.18);
+  --card-shadow: 0 1px 2px rgba(6, 12, 9, 0.55), 0 0 0 1px rgba(85, 120, 99, 0.2);
 }
 
 @layer base {
@@ -225,7 +232,12 @@
     min-height: 100%;
   }
 
-  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }

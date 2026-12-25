@@ -1,8 +1,8 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  CheckmarkCircle02Icon,
   CloudIcon,
   LaptopIcon,
-  TestTube01Icon,
   Wifi01Icon,
   WifiOff01Icon,
 } from "@hugeicons/core-free-icons";
@@ -24,115 +24,130 @@ export function ModeSelector({
   onChange,
   disabled = false,
   localModelAvailable = false,
-  localDevice,
   cloudStatus,
 }: ModeSelectorProps) {
+  const isStandard = mode === "standard";
+  const isCloud = mode === "experimental_cloud";
+
   return (
     <div
       role="radiogroup"
-      aria-label="Inspection model mode"
+      aria-label="Inspection mode"
       className="grid gap-3 md:grid-cols-2"
     >
-      {/* MODE A: Default Local Production Pipeline */}
+      {/* MODE A: Default Local Inspection */}
       <button
         type="button"
         role="radio"
-        aria-checked={mode === "standard"}
+        aria-checked={isStandard}
         disabled={disabled}
         onClick={() => onChange("standard")}
         className={cn(
-          "flex min-w-0 flex-col gap-2.5 rounded-xl border p-4 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
-          mode === "standard"
-            ? "border-primary bg-primary/16 ring-1 ring-eucalyptus/25"
-            : "border-border bg-card hover:border-primary/60 hover:bg-secondary/40",
+          "relative flex min-w-0 flex-col gap-1.5 rounded-xl p-3.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
+          isStandard
+            ? "border-2 border-primary bg-primary/14 ring-1 ring-inset ring-eucalyptus/30"
+            : "border border-border bg-card hover:border-primary/70 hover:bg-secondary/35",
         )}
       >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                mode === "standard"
-                  ? "bg-primary/25 text-primary-text"
+                "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                isStandard
+                  ? "bg-primary/28 text-primary-text"
                   : "bg-secondary text-muted-foreground",
               )}
             >
-              <HugeiconsIcon icon={LaptopIcon} size={18} />
+              <HugeiconsIcon icon={LaptopIcon} size={17} />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Standard Road Inspection</p>
-              <p className="text-xs text-muted-foreground">Local YOLOv12s · RDD2022</p>
+              <p className="truncate text-sm font-semibold text-foreground">
+                Standard inspection
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <Badge variant="default">Default</Badge>
+                <Badge variant={localModelAvailable ? "success" : "muted"}>
+                  <HugeiconsIcon icon={WifiOff01Icon} size={11} />
+                  Runs locally
+                </Badge>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="default">Default</Badge>
-            <Badge variant={localModelAvailable ? "success" : "muted"}>
-              <HugeiconsIcon icon={WifiOff01Icon} size={12} />
-              Offline{localDevice ? ` · ${localDevice}` : ""}
-            </Badge>
-          </div>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex size-6 shrink-0 items-center justify-center rounded-full",
+              isStandard ? "text-primary-text" : "text-transparent",
+            )}
+          >
+            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} />
+          </span>
         </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Production pipeline with full severity scoring, session analytics, and CSV reporting.
-          Images stay strictly on this computer. Best for forward-facing dashcam views.
+          Best for street and dashcam photos. Photos stay on this computer and include severity scores.
         </p>
       </button>
 
-      {/* MODE B: Opt-In Experimental Cloud Pipeline */}
+      {/* MODE B: Optional Cloud Close-Up Scan */}
       <button
         type="button"
         role="radio"
-        aria-checked={mode === "experimental_cloud"}
+        aria-checked={isCloud}
         disabled={disabled}
         onClick={() => onChange("experimental_cloud")}
         className={cn(
-          "flex min-w-0 flex-col gap-2.5 rounded-xl border p-4 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
-          mode === "experimental_cloud"
-            ? "border-sage bg-sage/10 ring-1 ring-sage/30"
-            : "border-border bg-card hover:border-sage/45 hover:bg-secondary/40",
+          "relative flex min-w-0 flex-col gap-1.5 rounded-xl p-3.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
+          isCloud
+            ? "border-2 border-sage bg-sage/12 ring-1 ring-inset ring-sage/35"
+            : "border border-border bg-card hover:border-sage/70 hover:bg-secondary/35",
         )}
       >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                mode === "experimental_cloud"
-                  ? "bg-sage/20 text-sage-text"
+                "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                isCloud
+                  ? "bg-sage/24 text-sage-text"
                   : "bg-secondary text-muted-foreground",
               )}
             >
-              <HugeiconsIcon icon={CloudIcon} size={18} />
+              <HugeiconsIcon icon={CloudIcon} size={17} />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                Experimental Close-Up Pothole Scan
+              <p className="truncate text-sm font-semibold text-foreground">
+                Close-up pothole scan
               </p>
-              <p className="text-xs text-muted-foreground">Cloud Road Damage DET · YOLOv8n</p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <Badge variant="warning">Experimental</Badge>
+                <Badge variant={cloudStatus?.configured ? "sage" : "muted"}>
+                  <HugeiconsIcon icon={Wifi01Icon} size={11} />
+                  {cloudStatus === null
+                    ? "Cloud"
+                    : cloudStatus.configured
+                      ? "Ready"
+                      : "Unavailable"}
+                </Badge>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="warning">
-              <HugeiconsIcon icon={TestTube01Icon} size={12} />
-              Experimental
-            </Badge>
-            <Badge variant={cloudStatus?.configured ? "sage" : "muted"}>
-              <HugeiconsIcon icon={Wifi01Icon} size={12} />
-              {cloudStatus === null
-                ? "Cloud API"
-                : cloudStatus.configured
-                  ? "API Key Set"
-                  : "Key Missing"}
-            </Badge>
-          </div>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex size-6 shrink-0 items-center justify-center rounded-full",
+              isCloud ? "text-sage-text" : "text-transparent",
+            )}
+          >
+            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} />
+          </span>
         </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Opt-in external Roboflow scan for close-up pothole views. Requires internet, server-side
-          API key, and upload consent. Predictions stay separate from local analytics and severity.
+          Optional external scan for close-up potholes. Requires consent; results stay not assessed.
         </p>
       </button>
     </div>

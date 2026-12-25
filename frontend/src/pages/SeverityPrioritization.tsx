@@ -15,8 +15,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInspection } from "@/context/InspectionContext";
-import { fetchInspectionById } from "@/services/api";
-import type { OverallPriority, UnifiedInspectionDetail } from "@/types/api";
+import { fetchInspectionById, fetchInspections } from "@/services/api";
+import type { OverallPriority, UnifiedInspectionDetail, UnifiedInspectionSummary } from "@/types/api";
 import { cn } from "@/lib/utils";
 import {
   DAMAGE_CLASSES,
@@ -43,27 +43,67 @@ function scoreBarColor(priority: string): string {
 }
 
 export function SeverityPrioritization() {
-  const { inspections, overviewSummary } = useInspection();
+  const { inspections: contextInspections, overviewSummary, historyRevision } = useInspection();
+  const [allInspections, setAllInspections] = useState<UnifiedInspectionSummary[]>(contextInspections);
+  const [totalCount, setTotalCount] = useState<number>(contextInspections.length);
+  const [loadedPage, setLoadedPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<UnifiedInspectionDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchInspections({ page: 1, page_size: 100, sort: "newest", signal: controller.signal })
+      .then((res) => {
+        setAllInspections(res.items);
+        setTotalCount(res.total);
+        setLoadedPage(1);
+        setTotalPages(res.total_pages);
+      })
+      .catch(() => {
+        setAllInspections(contextInspections);
+        setTotalCount(contextInspections.length);
+      });
+    return () => controller.abort();
+  }, [historyRevision, contextInspections]);
+
+  const handleLoadMore = async () => {
+    if (loadedPage >= totalPages || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = loadedPage + 1;
+      const res = await fetchInspections({ page: next, page_size: 100, sort: "newest" });
+      setAllInspections((prev) => {
+        const seen = new Set(prev.map((r) => r.id));
+        return [...prev, ...res.items.filter((r) => !seen.has(r.id))];
+      });
+      setLoadedPage(next);
+      setTotalCount(res.total);
+      setTotalPages(res.total_pages);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   const assessedLocal = useMemo(
-    () => inspections.filter((r) => r.severity_status === "assessed_prototype"),
-    [inspections],
+    () => allInspections.filter((r) => r.severity_status === "assessed_prototype"),
+    [allInspections],
   );
   const unassessedCloud = useMemo(
-    () => inspections.filter((r) => r.severity_status === "not_assessed_experimental"),
-    [inspections],
+    () => allInspections.filter((r) => r.severity_status === "not_assessed_experimental"),
+    [allInspections],
   );
 
   const activeSummary = useMemo(() => {
-    if (inspections.length === 0) return null;
+    if (allInspections.length === 0) return null;
     if (selectedId) {
-      return inspections.find((r) => r.id === selectedId) ?? inspections[0];
+      return allInspections.find((r) => r.id === selectedId) ?? allInspections[0];
     }
-    return inspections[0];
-  }, [inspections, selectedId]);
+    return allInspections[0];
+  }, [allInspections, selectedId]);
 
   useEffect(() => {
     if (!activeSummary) {
@@ -80,6 +120,15 @@ export function SeverityPrioritization() {
   }, [activeSummary]);
 
   const isCloudSelected = detail?.severity_status === "not_assessed_experimental";
+  const rawWeightedScore = useMemo(() => {
+    if (!detail || isCloudSelected) return 0;
+    const sumWC = detail.detections.reduce(
+      (acc, det) => acc + (det.priority_weight ?? 0) * det.confidence,
+      0,
+    );
+    return sumWC * 25;
+  }, [detail, isCloudSelected]);
+  const isScoreCapped = !isCloudSelected && detail !== null && rawWeightedScore > 100;
   const recommendation =
     detail && !isCloudSelected
       ? getMaintenanceRecommendation(
@@ -89,14 +138,14 @@ export function SeverityPrioritization() {
       : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Severity Prioritization
-        </h2>
+        </h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Assessed Local YOLOv12s inspections use the backend prototype formula. Experimental cloud
-          inspections are displayed transparently as <strong>Severity Not Assessed</strong>.
+          Local inspections use the prototype risk formula. Experimental cloud inspections remain{" "}
+          <strong>Not assessed</strong>.
         </p>
       </div>
 
@@ -158,34 +207,70 @@ export function SeverityPrioritization() {
         </CardContent>
       </Card>
 
-      {inspections.length > 0 ? (
+      {allInspections.length > 0 ? (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">Select inspection:</span>
-            {inspections.slice(0, 12).map((rec) => {
-              const isCloud = rec.severity_status === "not_assessed_experimental";
-              const isActive = activeSummary?.id === rec.id;
-              return (
-                <button
-                  key={rec.id}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="severity-inspection-select" className="text-xs font-medium text-muted-foreground">
+                Select inspection ({allInspections.length} of {totalCount} loaded)
+              </label>
+              {loadedPage < totalPages ? (
+                <Button
                   type="button"
-                  onClick={() => setSelectedId(rec.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors cursor-pointer",
-                    isActive
-                      ? isCloud
-                        ? "border-sage bg-sage/14 font-medium text-foreground"
-                        : "border-primary bg-primary/22 font-medium text-foreground"
-                      : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-                  )}
+                  variant="outline"
+                  size="sm"
+                  disabled={loadingMore}
+                  onClick={() => void handleLoadMore()}
                 >
-                  <span className="max-w-[140px] truncate">{rec.original_filename}</span>
-                  <Badge variant={isCloud ? "muted" : getPriorityBadgeVariant((rec.priority_label ?? "None") as OverallPriority)}>
-                    {isCloud ? "Not Assessed" : rec.priority_score ?? 0}
-                  </Badge>
-                </button>
-              );
-            })}
+                  {loadingMore ? "Loading…" : "Load more inspections"}
+                </Button>
+              ) : null}
+            </div>
+            <select
+              id="severity-inspection-select"
+              value={activeSummary?.id ?? ""}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="h-9 max-w-xl rounded-lg border border-input bg-background px-3 text-xs text-foreground focus:border-ring"
+            >
+              {allInspections.map((rec) => {
+                const isCloud = rec.severity_status === "not_assessed_experimental";
+                const tag = isCloud
+                  ? "Cloud · Not assessed"
+                  : `Local · ${rec.priority_label ?? "None"} (${rec.priority_score ?? 0})`;
+                return (
+                  <option key={rec.id} value={rec.id}>
+                    {rec.original_filename} — {tag} — {formatTimestamp(rec.created_at)}
+                  </option>
+                );
+              })}
+            </select>
+            <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto py-0.5 pr-1">
+              {allInspections.map((rec) => {
+                const isCloud = rec.severity_status === "not_assessed_experimental";
+                const isActive = activeSummary?.id === rec.id;
+                return (
+                  <button
+                    key={rec.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setSelectedId(rec.id)}
+                    className={cn(
+                      "inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                      isActive
+                        ? isCloud
+                          ? "border-2 border-sage bg-sage/14 font-medium text-foreground"
+                          : "border-2 border-primary bg-primary/22 font-medium text-foreground"
+                        : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
+                    )}
+                  >
+                    <span className="max-w-[140px] truncate">{rec.original_filename}</span>
+                    <Badge variant={isCloud ? "muted" : getPriorityBadgeVariant((rec.priority_label ?? "None") as OverallPriority)}>
+                      {isCloud ? "Not assessed" : rec.priority_score ?? 0}
+                    </Badge>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {loadingDetail || !detail ? (
@@ -230,7 +315,7 @@ export function SeverityPrioritization() {
                 </div>
 
                 {detail.detections.length > 0 ? (
-                  <Table>
+                  <Table wrapperAriaLabel="Cloud unassessed detections table">
                     <TableHeader>
                       <TableRow>
                         <TableHead>#</TableHead>
@@ -292,7 +377,14 @@ export function SeverityPrioritization() {
                     </div>
 
                     <div>
-                      <div className="h-3 w-full overflow-hidden rounded-full bg-secondary">
+                      <div
+                        role="progressbar"
+                        aria-label="Prototype priority score"
+                        aria-valuenow={detail.priority_score ?? 0}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="h-3 w-full overflow-hidden rounded-full bg-secondary"
+                      >
                         <div
                           className={cn(
                             "h-full rounded-full transition-all duration-300",
@@ -307,6 +399,15 @@ export function SeverityPrioritization() {
                         <span>65 Med</span>
                         <span>100 High</span>
                       </div>
+                      {isScoreCapped ? (
+                        <p className="mt-2 rounded-md border border-border bg-background/60 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                          Raw weighted score:{" "}
+                          <span className="font-mono font-medium text-foreground">
+                            {rawWeightedScore.toFixed(2)}
+                          </span>
+                          , capped at 100.
+                        </p>
+                      ) : null}
                     </div>
 
                     <Button asChild size="sm" variant="outline">
@@ -349,7 +450,7 @@ export function SeverityPrioritization() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <Table>
+                    <Table wrapperAriaLabel="Individual detection severity breakdown">
                       <TableHeader>
                         <TableRow>
                           <TableHead>#</TableHead>
@@ -427,7 +528,7 @@ export function SeverityPrioritization() {
             </div>
           </div>
 
-          <Table>
+          <Table wrapperAriaLabel="Local damage category weights reference">
             <TableHeader>
               <TableRow>
                 <TableHead>Class Code</TableHead>

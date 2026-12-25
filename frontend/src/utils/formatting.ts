@@ -84,6 +84,23 @@ export function formatTimestamp(iso: string): string {
   });
 }
 
+export function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+  });
+}
+
+export function formatShortFilename(filename: string, maxChars = 18): string {
+  const dot = filename.lastIndexOf(".");
+  const stem = dot > 0 ? filename.slice(0, dot) : filename;
+  if (stem.length <= maxChars) return stem;
+  return `${stem.slice(0, maxChars - 1)}…`;
+}
+
 export function formatBbox(bbox: [number, number, number, number]): string {
   const [x1, y1, x2, y2] = bbox;
   return `[${x1}, ${y1}, ${x2}, ${y2}]`;

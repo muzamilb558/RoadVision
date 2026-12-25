@@ -1,9 +1,27 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
+export interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> {
+  wrapperClassName?: string;
+  wrapperAriaLabel?: string;
+}
+
+export function Table({
+  className,
+  wrapperClassName,
+  wrapperAriaLabel = "Scrollable data table",
+  ...props
+}: TableProps) {
   return (
-    <div className="rv-table-scroll w-full">
+    <div
+      role="region"
+      aria-label={wrapperAriaLabel}
+      tabIndex={0}
+      className={cn(
+        "rv-table-scroll w-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        wrapperClassName,
+      )}
+    >
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -39,7 +57,7 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
   return (
     <th
       className={cn(
-        "h-11 px-4 text-left align-middle text-xs font-medium tracking-wide text-muted-foreground uppercase whitespace-nowrap first:rounded-l-lg last:rounded-r-lg",
+        "h-10 px-3 text-left align-middle text-xs font-medium tracking-wide text-muted-foreground uppercase whitespace-nowrap first:rounded-l-lg last:rounded-r-lg",
         className,
       )}
       {...props}
@@ -48,5 +66,5 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
 }
 
 export function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-4 py-3.5 align-middle whitespace-nowrap", className)} {...props} />;
+  return <td className={cn("px-3 py-3 align-middle whitespace-nowrap", className)} {...props} />;
 }
