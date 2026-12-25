@@ -14,6 +14,10 @@ __pycache__/
 # Persistent SQLite DB & stored inspection media (Phase 6B)
 backend/data/
 
+# RoadVision 2.0 datasets, raw archives, splits & generated contact sheets (Phase 6D)
+datasets/
+!datasets/README.md
+
 # Model weights & checkpoints
 *.pt
 *.pth
@@ -42,6 +46,8 @@ outputs/model_tests/annotated/*.json
 outputs/inference/*.jpg
 outputs/inference/*.jpeg
 outputs/inference/*.png
+outputs/evaluations/
+experiments/
 outputs/model_experiments/road_damage_det/raw/*.json
 outputs/model_experiments/road_damage_det/annotated/*.jpg
 outputs/model_experiments/road_damage_det/annotated/*.png
