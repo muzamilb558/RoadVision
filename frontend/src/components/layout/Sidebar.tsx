@@ -8,6 +8,7 @@ import {
   Cancel01Icon,
   DashboardSquare01Icon,
   File02Icon,
+  MapsLocation01Icon,
   Road01Icon,
   SidebarLeft01Icon,
   Target02Icon,
@@ -59,6 +60,13 @@ export const NAV_ITEMS: NavItemConfig[] = [
     shortLabel: "Reports",
     subtitle: "Saved inspection history with filters and CSV/JSON exports",
     icon: File02Icon,
+  },
+  {
+    to: "/map",
+    label: "Damage Map",
+    shortLabel: "Damage Map",
+    subtitle: "Geolocated road damage inspections across the GIS map",
+    icon: MapsLocation01Icon,
   },
   {
     to: "/model",

@@ -59,7 +59,7 @@ export function DetectionSummaryCard({ prediction }: DetectionSummaryCardProps) 
             Detection Summary
           </CardTitle>
           <CardDescription>
-            Persisted YOLOv12s result for{" "}
+            Persisted {prediction.model_name ?? "Local YOLO"} result for{" "}
             <span className="font-mono text-xs text-foreground">{prediction.image_name}</span>
             {prediction.inspection_id ? (
               <>
@@ -128,7 +128,7 @@ export function DetectionSummaryCard({ prediction }: DetectionSummaryCardProps) 
         {prediction.total_detections === 0 ? (
           <div className="rounded-lg border border-success/25 bg-success/8 p-4 text-sm text-foreground">
             <strong className="font-medium text-success-text">No road damage detected.</strong> At the
-            default confidence threshold (0.25), the model found zero cracks, potholes, or repairs
+            selected confidence threshold, the model found zero cracks or potholes
             in this image. Overall priority is <code className="font-mono text-xs">None</code>.
           </div>
         ) : (

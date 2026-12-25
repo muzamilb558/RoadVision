@@ -11,6 +11,7 @@ import {
   Download04Icon,
   InformationCircleIcon,
   LaptopIcon,
+  Location01Icon,
   PrinterIcon,
 } from "@hugeicons/core-free-icons";
 import { ComparisonView } from "@/components/inspection/ComparisonView";
@@ -33,9 +34,13 @@ import {
 import type { UnifiedInspectionDetail } from "@/types/api";
 import { cn } from "@/lib/utils";
 import {
+  computeAreaRatioPercent,
   formatBbox,
   formatConfidence,
+  formatCoords,
   formatTimestamp,
+  getModeBadgeLabel,
+  getModeBadgeVariant,
   getPriorityBadgeVariant,
   getSeverityBadgeVariant,
 } from "@/utils/formatting";
@@ -147,9 +152,9 @@ export function InspectionDetail() {
             <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">
               {detail.original_filename}
             </h1>
-            <Badge variant={isCloud ? "sage" : "default"}>
+            <Badge variant={getModeBadgeVariant(detail.inspection_mode)}>
               <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={12} />
-              {isCloud ? "Cloud · Experimental" : "Local · YOLOv12s"}
+              {getModeBadgeLabel(detail.inspection_mode)}
             </Badge>
             {isCloud ? (
               <Badge variant="muted">Not assessed</Badge>
@@ -158,6 +163,25 @@ export function InspectionDetail() {
                 {detail.priority_label ?? "None"} ({detail.priority_score ?? 0}/100)
               </Badge>
             )}
+            {detail.location_name || formatCoords(detail.latitude, detail.longitude) ? (
+              formatCoords(detail.latitude, detail.longitude) ? (
+                <Link
+                  to={`/map?focus=${encodeURIComponent(detail.id)}`}
+                  title={`View on Damage Map (${formatCoords(detail.latitude, detail.longitude)})`}
+                  className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/14 px-2 py-0.5 text-xs font-medium text-primary-text transition-colors hover:bg-primary/24"
+                >
+                  <HugeiconsIcon icon={Location01Icon} size={12} />
+                  <span className="max-w-[180px] truncate">
+                    {detail.location_name ?? formatCoords(detail.latitude, detail.longitude)}
+                  </span>
+                </Link>
+              ) : (
+                <Badge variant="secondary">
+                  <HugeiconsIcon icon={Location01Icon} size={12} />
+                  {detail.location_name}
+                </Badge>
+              )
+            ) : null}
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 font-mono">
@@ -315,13 +339,14 @@ export function InspectionDetail() {
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Timing</p>
             <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+              Compute:{" "}
+              {detail.inference_time_ms !== null ? `${detail.inference_time_ms.toFixed(1)} ms` : "—"}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+              Total wall:{" "}
               {detail.wall_time_ms !== null
                 ? `${detail.wall_time_ms >= 1000 ? `${(detail.wall_time_ms / 1000).toFixed(2)} s` : `${detail.wall_time_ms.toFixed(1)} ms`}`
                 : "—"}
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Compute:{" "}
-              {detail.inference_time_ms !== null ? `${detail.inference_time_ms.toFixed(1)} ms` : "—"}
             </p>
           </CardContent>
         </Card>
@@ -363,6 +388,7 @@ export function InspectionDetail() {
                   <TableHead>Class ID</TableHead>
                   <TableHead>Confidence</TableHead>
                   <TableHead>Bounding Box</TableHead>
+                  <TableHead>Area %</TableHead>
                   <TableHead>Severity</TableHead>
                   <TableHead>Weight</TableHead>
                 </TableRow>
@@ -404,6 +430,9 @@ export function InspectionDetail() {
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {formatBbox(det.bbox_xyxy)}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {`${computeAreaRatioPercent(det.bbox_xyxy, detail.image_width, detail.image_height).toFixed(1)}%`}
                     </TableCell>
                     <TableCell>
                       {det.severity_level ? (

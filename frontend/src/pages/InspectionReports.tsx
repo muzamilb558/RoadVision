@@ -35,14 +35,21 @@ import type {
   OverallPriority,
   UnifiedInspectionSummary,
 } from "@/types/api";
-import { formatTimestamp, getPriorityBadgeVariant } from "@/utils/formatting";
+import {
+  formatTimestamp,
+  getModeBadgeLabel,
+  getModeBadgeVariant,
+  getPriorityBadgeVariant,
+} from "@/utils/formatting";
+
+type ReportSourceFilter = "" | "local" | InspectionMode;
 
 export function InspectionReports() {
   const { historyRevision, removeInspection } = useInspection();
   const { toast } = useToast();
 
   const [search, setSearch] = useState("");
-  const [modeFilter, setModeFilter] = useState<"" | InspectionMode>("");
+  const [modeFilter, setModeFilter] = useState<ReportSourceFilter>("");
   const [statusFilter, setStatusFilter] = useState<"" | InspectionStatus>("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -62,7 +69,8 @@ export function InspectionReports() {
     fetchInspections({
       page,
       page_size: 15,
-      inspection_mode: modeFilter,
+      inspection_mode: modeFilter === "local" ? undefined : modeFilter,
+      model_provider: modeFilter === "local" ? "local_yolo" : undefined,
       status: statusFilter,
       date_from: dateFrom || undefined,
       date_to: dateTo || undefined,
@@ -115,7 +123,8 @@ export function InspectionReports() {
 
   const hasFilters = Boolean(search || modeFilter || statusFilter || dateFrom || dateTo);
   const exportCsvUrl = getCombinedCsvExportUrl({
-    inspection_mode: modeFilter,
+    inspection_mode: modeFilter === "local" ? undefined : modeFilter,
+    model_provider: modeFilter === "local" ? "local_yolo" : undefined,
     status: statusFilter,
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
@@ -201,14 +210,16 @@ export function InspectionReports() {
               id="rep-mode"
               value={modeFilter}
               onChange={(e) => {
-                setModeFilter(e.target.value as "" | InspectionMode);
+                setModeFilter(e.target.value as ReportSourceFilter);
                 setPage(1);
               }}
               className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="">All Models</option>
-              <option value="standard">Local YOLOv12s</option>
-              <option value="experimental_cloud">Cloud Road Damage DET</option>
+              <option value="local">All Local (v1 + v2)</option>
+              <option value="standard">Local · v1 (Dashcam)</option>
+              <option value="local_closeup">Local · v2 (Close-Up)</option>
+              <option value="experimental_cloud">Cloud (Road Damage DET)</option>
             </select>
           </div>
 
@@ -357,15 +368,26 @@ export function InspectionReports() {
                           <Link
                             to={`/inspections/${rec.id}`}
                             title={rec.original_filename}
-                            className="block max-w-[170px] truncate py-1 hover:text-primary-text hover:underline"
+                            className="block max-w-[155px] truncate pt-0.5 hover:text-primary-text hover:underline"
                           >
                             {rec.original_filename}
                           </Link>
+                          {rec.location_name ? (
+                            <span
+                              className="block max-w-[155px] truncate text-[10px] font-normal text-muted-foreground"
+                              title={rec.location_name}
+                            >
+                              {rec.location_name}
+                            </span>
+                          ) : null}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={isCloud ? "sage" : "default"}>
+                          <Badge
+                            variant={getModeBadgeVariant(rec.inspection_mode)}
+                            className="px-1.5 py-0.5 text-[11px]"
+                          >
                             <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={11} />
-                            {isCloud ? "Cloud DET" : "Local YOLO"}
+                            {getModeBadgeLabel(rec.inspection_mode)}
                           </Badge>
                         </TableCell>
                         <TableCell className="font-mono text-xs tabular-nums">

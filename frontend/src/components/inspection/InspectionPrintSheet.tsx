@@ -4,10 +4,13 @@ import {
 } from "@/components/inspection/InteractiveBboxImage";
 import type { OverallPriority, UnifiedInspectionDetail } from "@/types/api";
 import {
+  computeSeverityV2Term,
   formatBbox,
   formatConfidence,
+  formatCoords,
   formatTimestamp,
   getMaintenanceRecommendation,
+  getModeBadgeLabel,
 } from "@/utils/formatting";
 
 interface InspectionPrintSheetProps {
@@ -25,9 +28,17 @@ export function InspectionPrintSheet({ detail, originalUrl }: InspectionPrintShe
   const overlayDets = fromUnifiedDetections(detail.detections, isCloud);
 
   const rawWeightedScore = !isCloud
-    ? detail.detections.reduce((sum, d) => sum + (d.priority_weight ?? 0) * d.confidence, 0) * 25
+    ? detail.detections.reduce((sum, d) => {
+        const areaFrac =
+          detail.image_width > 0 && detail.image_height > 0
+            ? (Math.max(0, d.bbox_xyxy[2] - d.bbox_xyxy[0]) *
+                Math.max(0, d.bbox_xyxy[3] - d.bbox_xyxy[1])) /
+              (detail.image_width * detail.image_height)
+            : 0;
+        return sum + computeSeverityV2Term(d.priority_weight ?? 0, d.confidence, areaFrac).term;
+      }, 0)
     : 0;
-  const isCapped = !isCloud && rawWeightedScore > 100;
+  const coordsText = formatCoords(detail.latitude, detail.longitude);
 
   const recommendation = !isCloud
     ? getMaintenanceRecommendation(
@@ -53,10 +64,16 @@ export function InspectionPrintSheet({ detail, originalUrl }: InspectionPrintShe
           <p className="mt-0.5 font-mono text-[10px] text-neutral-600">
             ID: {detail.id} · {detail.image_width}×{detail.image_height} px
           </p>
+          {detail.location_name || coordsText ? (
+            <p className="mt-0.5 text-[10px] text-neutral-700">
+              <strong>Location:</strong> {detail.location_name ?? "Tagged GPS"}
+              {coordsText ? ` (${coordsText})` : ""}
+            </p>
+          ) : null}
         </div>
         <div className="text-right text-[10px] text-neutral-700">
           <div className="inline-block rounded border border-[#38664a] bg-[#eaf1ea] px-2 py-0.5 font-semibold text-[#234931]">
-            {isCloud ? "Experimental Cloud · Road Damage DET" : "Standard Local · YOLOv12s"}
+            {getModeBadgeLabel(detail.inspection_mode)} · {detail.model_name}
           </div>
           <p className="mt-1">Analyzed: {formatTimestamp(detail.created_at)}</p>
           {isCloud && detail.cloud_consent_timestamp ? (
@@ -145,9 +162,9 @@ export function InspectionPrintSheet({ detail, originalUrl }: InspectionPrintShe
               <p className="mt-0.5 text-[10px] font-semibold text-[#38664a]">
                 {detail.priority_label ?? "None"}
               </p>
-              {isCapped ? (
+              {rawWeightedScore > 0 ? (
                 <p className="mt-0.5 text-[9px] text-neutral-600">
-                  Raw: {rawWeightedScore.toFixed(2)} (capped)
+                  Raw v2: {rawWeightedScore.toFixed(2)}
                 </p>
               ) : null}
             </div>
@@ -205,10 +222,10 @@ export function InspectionPrintSheet({ detail, originalUrl }: InspectionPrintShe
 
       {/* Footer Disclaimer */}
       <footer className="mt-4 border-t border-neutral-300 pt-2 text-[9px] text-neutral-600">
-        <strong>Engineering Disclaimer:</strong> Local priority scores are preliminary prototype
-        visual-risk heuristics (<span className="font-mono">min(100, round(sum(w × c) × 25))</span>)
-        — not certified civil-engineering standards. Verify defects on-site prior to maintenance
-        dispatch. Confidence values across models are not directly comparable.
+        <strong>Engineering Disclaimer:</strong> Local priority scores use the{" "}
+        <span className="font-mono">v2_area_smooth</span> prototype visual-risk heuristic (
+        <span className="font-mono">min(100, round(100 × (1 − e^(−0.22 × raw))))</span>) — not
+        certified civil-engineering standards. Verify defects on-site prior to maintenance dispatch.
       </footer>
     </section>
   );

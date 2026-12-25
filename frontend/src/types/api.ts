@@ -8,9 +8,24 @@
 export type ApiHealthStatus = "ok" | "degraded";
 export type ModelLoadStatus = "loaded" | "failed" | "unloaded";
 export type OverallPriority = "None" | "Informational" | "Low" | "Medium" | "High";
-export type InspectionMode = "standard" | "experimental_cloud";
+export type InspectionMode = "standard" | "local_closeup" | "experimental_cloud";
+export type LocalModelVariant = "v1_dashcam" | "v2_closeup";
+export type InspectionUiMode = LocalModelVariant | "compare" | "experimental_cloud";
 export type SeverityStatus = "assessed_prototype" | "not_assessed_experimental";
 export type InspectionStatus = "completed" | "failed";
+
+export interface LocalModelHealthItem {
+  model_id: string;
+  model_name: string;
+  model_version: string;
+  inspection_mode: "standard" | "local_closeup";
+  loaded: boolean;
+  ready: boolean;
+  status: ModelLoadStatus;
+  device: string;
+  classes: Record<string, string>;
+  weights_name: string;
+}
 
 export interface HealthResponse {
   status: ApiHealthStatus;
@@ -19,6 +34,7 @@ export interface HealthResponse {
   model_available: boolean;
   device: string;
   classes: Record<string, string>;
+  models?: Record<string, LocalModelHealthItem>;
 }
 
 export interface DetectionItem {
@@ -29,6 +45,7 @@ export interface DetectionItem {
   bbox_xyxy: [number, number, number, number];
   severity: string;
   priority_weight: number;
+  area_ratio?: number | null;
 }
 
 export interface PredictionResponse {
@@ -48,6 +65,48 @@ export interface PredictionResponse {
   report_url?: string | null;
   inference_time_ms?: number | null;
   severity_status?: "assessed_prototype";
+  // Prompt 5 additive dual-local, severity v2, timing & GPS fields.
+  model_variant?: LocalModelVariant | null;
+  model_id?: string | null;
+  model_name?: string | null;
+  model_version?: string | null;
+  inspection_mode?: "standard" | "local_closeup" | null;
+  wall_time_ms?: number | null;
+  raw_weighted_score?: number | null;
+  formula_version?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_name?: string | null;
+}
+
+export interface CompareSeveritySummary {
+  priority_score: number;
+  overall_priority: OverallPriority;
+  raw_weighted_score: number;
+  formula_version: string;
+  severity_status: "assessed_prototype";
+}
+
+export interface CompareVariantResult {
+  model_id: string;
+  model_name: string;
+  model_version: string;
+  total_detections: number;
+  detections: DetectionItem[];
+  severity: CompareSeveritySummary;
+  inference_time_ms: number;
+}
+
+export interface CompareResponse {
+  status: "success";
+  image_name: string;
+  image_width: number;
+  image_height: number;
+  confidence_threshold: number;
+  iou_threshold: number;
+  image_size: number;
+  results: Record<string, CompareVariantResult>;
+  total_wall_time_ms: number;
 }
 
 export interface ErrorResponse {
@@ -109,9 +168,13 @@ export interface CloudPredictionResponse {
   persistent_annotated_image_url?: string | null;
   report_url?: string | null;
   cloud_consent_timestamp?: string | null;
+  // Prompt 5 additive GPS fields.
+  latitude?: number | null;
+  longitude?: number | null;
+  location_name?: string | null;
 }
 
-/* ---------- Phase 6B: Unified Server-Backed Inspection History ---------- */
+/* ---------- Phase 6B/6G: Unified Server-Backed Inspection History ---------- */
 
 export interface UnifiedDetectionItem {
   id: string;
@@ -162,6 +225,9 @@ export interface UnifiedInspectionSummary {
   priority_label: string | null;
   cloud_consent_timestamp: string | null;
   warning_text: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_name?: string | null;
   original_image_url: string;
   annotated_image_url: string;
   report_url: string;
@@ -213,6 +279,25 @@ export interface OverviewSummaryResponse {
   severity_distribution_detections: Record<string, number>;
   severity_distribution_inspections: Record<string, number>;
   recent_inspections: UnifiedInspectionSummary[];
+}
+
+export interface GeoInspectionItem {
+  id: string;
+  original_filename: string;
+  location_name: string | null;
+  latitude: number;
+  longitude: number;
+  inspection_mode: InspectionMode;
+  model_name: string;
+  priority_score: number | null;
+  priority_label: string | null;
+  total_detections: number;
+  created_at: string;
+}
+
+export interface GeoInspectionListResponse {
+  items: GeoInspectionItem[];
+  total: number;
 }
 
 export interface DeleteInspectionResponse {

@@ -30,6 +30,8 @@ import {
   formatBbox,
   formatConfidence,
   formatTimestamp,
+  getModeBadgeLabel,
+  getModeBadgeVariant,
   getSeverityBadgeVariant,
 } from "@/utils/formatting";
 
@@ -185,8 +187,9 @@ export function DetectionResults() {
               className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="">All Models</option>
-              <option value="standard">Local YOLOv12s</option>
-              <option value="experimental_cloud">Cloud Road Damage DET</option>
+              <option value="standard">Local · v1 (Dashcam)</option>
+              <option value="local_closeup">Local · v2 (Close-Up)</option>
+              <option value="experimental_cloud">Cloud (Road Damage DET)</option>
             </select>
           </div>
 
@@ -204,8 +207,9 @@ export function DetectionResults() {
               className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:border-ring"
             >
               <option value="">All Classes</option>
-              {(modeFilter === "" || modeFilter === "standard") && localClasses.length > 0 ? (
-                <optgroup label="Local YOLOv12s (RDD2022)">
+              {(modeFilter === "" || modeFilter === "standard" || modeFilter === "local_closeup") &&
+              localClasses.length > 0 ? (
+                <optgroup label="Local YOLO (v1 + v2)">
                   {localClasses.map((cls) => (
                     <option key={`local-${cls}`} value={cls}>
                       {cls}
@@ -368,9 +372,12 @@ export function DetectionResults() {
                             </div>
                           </TableCell>
                           <TableCell className="px-2.5">
-                            <Badge variant={isCloud ? "sage" : "default"}>
+                            <Badge
+                              variant={getModeBadgeVariant(det.inspection_mode)}
+                              className="px-1.5 py-0.5 text-[11px]"
+                            >
                               <HugeiconsIcon icon={isCloud ? CloudIcon : LaptopIcon} size={11} />
-                              {isCloud ? "Cloud" : "Local"}
+                              {getModeBadgeLabel(det.inspection_mode)}
                             </Badge>
                           </TableCell>
                           <TableCell className="px-2.5">

@@ -1,5 +1,64 @@
 import type { BadgeProps } from "@/components/ui/badge";
-import type { OverallPriority } from "@/types/api";
+import type { InspectionMode, OverallPriority } from "@/types/api";
+
+export function getModeBadgeLabel(mode: InspectionMode): string {
+  switch (mode) {
+    case "local_closeup":
+      return "Local · v2";
+    case "experimental_cloud":
+      return "Cloud";
+    case "standard":
+    default:
+      return "Local · v1";
+  }
+}
+
+export function getModeBadgeVariant(mode: InspectionMode): BadgeProps["variant"] {
+  switch (mode) {
+    case "local_closeup":
+      return "success";
+    case "experimental_cloud":
+      return "sage";
+    case "standard":
+    default:
+      return "default";
+  }
+}
+
+export function computeAreaRatioPercent(
+  bbox: [number, number, number, number],
+  imageWidth: number,
+  imageHeight: number,
+  explicitAreaRatio?: number | null,
+): number {
+  if (typeof explicitAreaRatio === "number" && Number.isFinite(explicitAreaRatio)) {
+    return Math.max(0, Math.min(100, explicitAreaRatio * 100));
+  }
+  if (imageWidth <= 0 || imageHeight <= 0) return 0;
+  const [x1, y1, x2, y2] = bbox;
+  const area = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  return Math.max(0, Math.min(100, (area / (imageWidth * imageHeight)) * 100));
+}
+
+export function computeSeverityV2Term(
+  weight: number,
+  confidence: number,
+  areaRatioFraction: number,
+): { sizeFactor: number; confFactor: number; term: number } {
+  if (weight <= 0) return { sizeFactor: 1, confFactor: 0, term: 0 };
+  const c = Math.max(0, Math.min(1, confidence));
+  const a = Math.max(0, Math.min(1, areaRatioFraction));
+  const sizeFactor = Math.min(1.5, 1.0 + Math.sqrt(a) * 1.2);
+  const confFactor = 0.7 + 0.3 * c;
+  return { sizeFactor, confFactor, term: weight * confFactor * sizeFactor };
+}
+
+export function formatCoords(lat?: number | null, lon?: number | null): string | null {
+  if (typeof lat !== "number" || typeof lon !== "number" || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return null;
+  }
+  return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+}
 
 export interface ClassMeta {
   code: string;

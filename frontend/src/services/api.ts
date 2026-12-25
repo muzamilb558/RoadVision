@@ -1,13 +1,16 @@
 import type {
   CloudPredictionResponse,
   CloudStatusResponse,
+  CompareResponse,
   DeleteInspectionResponse,
   DetectionListResponse,
   ErrorResponse,
+  GeoInspectionListResponse,
   HealthResponse,
   InspectionListResponse,
   InspectionMode,
   InspectionStatus,
+  LocalModelVariant,
   OverviewSummaryResponse,
   PredictionResponse,
   UnifiedInspectionDetail,
@@ -75,11 +78,31 @@ export async function checkHealth(signal?: AbortSignal): Promise<HealthResponse>
   return fetchJson<HealthResponse>("/api/health", { method: "GET", signal });
 }
 
-export interface PredictOptions {
+export interface LocationInput {
+  location_name?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface PredictOptions extends LocationInput {
+  model_variant?: LocalModelVariant;
   conf?: number;
   iou?: number;
   imgsz?: number;
   signal?: AbortSignal;
+}
+
+function appendLocationFields(formData: FormData, loc: LocationInput): void {
+  const trimmed = loc.location_name?.trim();
+  if (trimmed) {
+    formData.append("location_name", trimmed.slice(0, 120));
+  }
+  if (typeof loc.latitude === "number" && Number.isFinite(loc.latitude)) {
+    formData.append("latitude", String(loc.latitude));
+  }
+  if (typeof loc.longitude === "number" && Number.isFinite(loc.longitude)) {
+    formData.append("longitude", String(loc.longitude));
+  }
 }
 
 export async function predictRoadDamage(
@@ -88,6 +111,10 @@ export async function predictRoadDamage(
 ): Promise<PredictionResponse> {
   const formData = new FormData();
   formData.append("file", file);
+  if (options.model_variant) {
+    formData.append("model_variant", options.model_variant);
+  }
+  appendLocationFields(formData, options);
 
   const params = new URLSearchParams();
   if (typeof options.conf === "number") params.set("conf", String(options.conf));
@@ -99,6 +126,33 @@ export async function predictRoadDamage(
     `/api/predict${query}`,
     { method: "POST", body: formData, signal: options.signal },
     `Network error communicating with ${API_BASE_URL}/api/predict. Check that the backend server is running.`,
+  );
+}
+
+export interface CompareOptions {
+  conf?: number;
+  iou?: number;
+  imgsz?: number;
+  signal?: AbortSignal;
+}
+
+export async function compareRoadDamage(
+  file: File,
+  options: CompareOptions = {},
+): Promise<CompareResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const params = new URLSearchParams();
+  if (typeof options.conf === "number") params.set("conf", String(options.conf));
+  if (typeof options.iou === "number") params.set("iou", String(options.iou));
+  if (typeof options.imgsz === "number") params.set("imgsz", String(options.imgsz));
+  const query = params.toString() ? `?${params.toString()}` : "";
+
+  return fetchJson<CompareResponse>(
+    `/api/predict/compare${query}`,
+    { method: "POST", body: formData, signal: options.signal },
+    `Network error communicating with ${API_BASE_URL}/api/predict/compare. Ensure both local models are loaded.`,
   );
 }
 
@@ -114,13 +168,15 @@ export async function checkCloudStatus(signal?: AbortSignal): Promise<CloudStatu
 
 export async function runCloudCloseUpScan(
   file: File,
-  options: Pick<PredictOptions, "conf" | "iou" | "signal"> & { consentTimestamp?: string } = {},
+  options: Pick<PredictOptions, "conf" | "iou" | "signal"> &
+    LocationInput & { consentTimestamp?: string } = {},
 ): Promise<CloudPredictionResponse> {
   const formData = new FormData();
   formData.append("file", file);
   if (options.consentTimestamp) {
     formData.append("consent_timestamp", options.consentTimestamp);
   }
+  appendLocationFields(formData, options);
 
   const params = new URLSearchParams();
   if (typeof options.conf === "number") params.set("conf", String(options.conf));
@@ -134,7 +190,7 @@ export async function runCloudCloseUpScan(
   );
 }
 
-/* ---------- Phase 6B: Unified Server-Backed History, Detections & Reports ---------- */
+/* ---------- Phase 6B/6G: Unified Server-Backed History, Detections, Geo & Reports ---------- */
 
 export interface InspectionQueryParams {
   page?: number;
@@ -176,6 +232,10 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 
 export async function fetchOverviewSummary(signal?: AbortSignal): Promise<OverviewSummaryResponse> {
   return fetchJson<OverviewSummaryResponse>("/api/overview/summary", { method: "GET", signal });
+}
+
+export async function fetchGeoInspections(signal?: AbortSignal): Promise<GeoInspectionListResponse> {
+  return fetchJson<GeoInspectionListResponse>("/api/inspections/geo", { method: "GET", signal });
 }
 
 export async function fetchInspections(

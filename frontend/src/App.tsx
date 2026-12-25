@@ -6,6 +6,7 @@ import { PageTransition } from "@/components/motion/MotionPrimitives";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { InspectionProvider } from "@/context/InspectionContext";
 import { AboutModel } from "@/pages/AboutModel";
+import { DamageMap } from "@/pages/DamageMap";
 import { DetectionResults } from "@/pages/DetectionResults";
 import { InspectionDetail } from "@/pages/InspectionDetail";
 import { InspectionReports } from "@/pages/InspectionReports";
@@ -23,6 +24,7 @@ function AnimatedRoutes() {
         <Route path="/detections" element={<DetectionResults />} />
         <Route path="/severity" element={<SeverityPrioritization />} />
         <Route path="/reports" element={<InspectionReports />} />
+        <Route path="/map" element={<DamageMap />} />
         <Route path="/inspections/:id" element={<InspectionDetail />} />
         <Route path="/model" element={<AboutModel />} />
         <Route path="*" element={<Navigate to="/" replace />} />

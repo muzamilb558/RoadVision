@@ -1,19 +1,33 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AiScanIcon, CloudIcon, Loading03Icon } from "@hugeicons/core-free-icons";
+import { AiScanIcon, CloudIcon, GitCompareIcon, Loading03Icon } from "@hugeicons/core-free-icons";
 import { EASE_OUT } from "@/components/motion/MotionPrimitives";
 import { cn } from "@/lib/utils";
 
 interface ScanBeamOverlayProps {
   active: boolean;
   isCloudMode?: boolean;
+  stepsOverride?: string[];
+  modeVariant?: "v1_dashcam" | "v2_closeup" | "compare" | "experimental_cloud";
 }
 
-const LOCAL_STEPS = [
+const V1_STEPS = [
   "Validating image...",
   "YOLOv12s GPU inference...",
-  "Scoring & saving record...",
+  "Scoring v2 & saving...",
+];
+
+const V2_STEPS = [
+  "Validating image...",
+  "YOLO11s v2 GPU inference...",
+  "Scoring v2 & saving...",
+];
+
+const COMPARE_STEPS = [
+  "Validating image...",
+  "Running YOLOv12s + YOLO11s v2...",
+  "Computing side-by-side deltas...",
 ];
 
 const CLOUD_STEPS = [
@@ -27,10 +41,25 @@ const CLOUD_STEPS = [
  * inference runs. Switches cleanly to a static ring + badge under
  * `prefers-reduced-motion: reduce`.
  */
-export function ScanBeamOverlay({ active, isCloudMode = false }: ScanBeamOverlayProps) {
+export function ScanBeamOverlay({
+  active,
+  isCloudMode = false,
+  stepsOverride,
+  modeVariant,
+}: ScanBeamOverlayProps) {
   const prefersReduced = useReducedMotion();
   const [stepIdx, setStepIdx] = useState(0);
-  const steps = isCloudMode ? CLOUD_STEPS : LOCAL_STEPS;
+
+  const resolvedMode = modeVariant ?? (isCloudMode ? "experimental_cloud" : "v1_dashcam");
+  const steps =
+    stepsOverride ??
+    (resolvedMode === "experimental_cloud"
+      ? CLOUD_STEPS
+      : resolvedMode === "v2_closeup"
+        ? V2_STEPS
+        : resolvedMode === "compare"
+          ? COMPARE_STEPS
+          : V1_STEPS);
 
   useEffect(() => {
     if (!active) {
@@ -44,9 +73,16 @@ export function ScanBeamOverlay({ active, isCloudMode = false }: ScanBeamOverlay
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [active, isCloudMode]);
+  }, [active, resolvedMode]);
 
   if (!active) return null;
+
+  const fallbackIcon =
+    resolvedMode === "experimental_cloud"
+      ? CloudIcon
+      : resolvedMode === "compare"
+        ? GitCompareIcon
+        : AiScanIcon;
 
   return (
     <div
@@ -58,13 +94,11 @@ export function ScanBeamOverlay({ active, isCloudMode = false }: ScanBeamOverlay
         prefersReduced ? "ring-2 ring-inset ring-primary/80" : "bg-background/25",
       )}
     >
-      {/* Subtle grid wash */}
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(13,23,18,0.38)_100%)]"
       />
 
-      {/* Animated corner HUD targeting brackets */}
       <motion.svg
         aria-hidden="true"
         viewBox="0 0 100 100"
@@ -88,7 +122,6 @@ export function ScanBeamOverlay({ active, isCloudMode = false }: ScanBeamOverlay
         <path d="M 84 99 L 99 99 L 99 84" fill="none" stroke="currentColor" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
       </motion.svg>
 
-      {/* Sweeping Caledon Green laser scan beam */}
       {!prefersReduced ? (
         <motion.div
           aria-hidden="true"
@@ -105,21 +138,20 @@ export function ScanBeamOverlay({ active, isCloudMode = false }: ScanBeamOverlay
         </motion.div>
       ) : null}
 
-      {/* Frosted bottom progress pill */}
       <div className="absolute inset-x-2 bottom-2 flex justify-center">
         <motion.div
-          key={steps[stepIdx]}
+          key={steps[Math.min(stepIdx, steps.length - 1)]}
           initial={prefersReduced ? false : { opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: EASE_OUT }}
           className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/90 bg-card/90 px-2.5 py-1 text-[10px] font-medium text-foreground shadow-md backdrop-blur-md"
         >
           <HugeiconsIcon
-            icon={prefersReduced ? (isCloudMode ? CloudIcon : AiScanIcon) : Loading03Icon}
+            icon={prefersReduced ? fallbackIcon : Loading03Icon}
             size={12}
             className={cn("shrink-0 text-primary-text", !prefersReduced && "animate-spin")}
           />
-          <span className="truncate">{steps[stepIdx]}</span>
+          <span className="truncate">{steps[Math.min(stepIdx, steps.length - 1)]}</span>
         </motion.div>
       </div>
     </div>

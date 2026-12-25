@@ -281,6 +281,137 @@
     animation: none;
     background-image: none;
   }
+  .rv-map-pulse {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+@keyframes rv-marker-radar {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.rv-map-marker-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+}
+
+.rv-map-pulse {
+  position: absolute;
+  inset: 2px;
+  border-radius: 9999px;
+  background-color: #ef4444;
+  animation: rv-marker-radar 1.9s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+  pointer-events: none;
+}
+
+.rv-leaflet-popup .leaflet-popup-content-wrapper {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 32px rgba(6, 12, 9, 0.45);
+  padding: 0;
+}
+
+.rv-leaflet-popup .leaflet-popup-content {
+  margin: 0;
+  width: 248px !important;
+}
+
+.rv-leaflet-popup .leaflet-popup-tip {
+  background: var(--popover);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.rv-leaflet-popup .leaflet-popup-close-button {
+  top: 8px !important;
+  right: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 9999px !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+  font-weight: 600 !important;
+  background: rgba(13, 23, 18, 0.78) !important;
+  color: #f1f5f0 !important;
+  border: 1px solid rgba(241, 245, 240, 0.25) !important;
+  backdrop-filter: blur(4px);
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.rv-leaflet-popup .leaflet-popup-close-button:hover {
+  background: rgba(13, 23, 18, 0.94) !important;
+  color: #ffffff !important;
+}
+
+.rv-leaflet-popup .leaflet-popup-close-button:focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+}
+
+:root .rv-leaflet-popup .leaflet-popup-close-button,
+.light .rv-leaflet-popup .leaflet-popup-close-button {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #17251b !important;
+  border: 1px solid rgba(23, 37, 27, 0.2) !important;
+}
+
+:root .rv-leaflet-popup .leaflet-popup-close-button:hover,
+.light .rv-leaflet-popup .leaflet-popup-close-button:hover {
+  background: #ffffff !important;
+  color: #0d1712 !important;
+}
+
+.dark .rv-leaflet-popup .leaflet-popup-close-button {
+  background: rgba(13, 23, 18, 0.78) !important;
+  color: #f1f5f0 !important;
+  border: 1px solid rgba(241, 245, 240, 0.25) !important;
+}
+
+.dark .rv-leaflet-popup .leaflet-popup-close-button:hover {
+  background: rgba(13, 23, 18, 0.94) !important;
+  color: #ffffff !important;
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--background);
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--card) 86%, transparent) !important;
+  color: var(--muted-foreground) !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--primary-text) !important;
+}
+
+.leaflet-control-zoom a {
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: var(--secondary) !important;
 }
 
 .rv-table-scroll {

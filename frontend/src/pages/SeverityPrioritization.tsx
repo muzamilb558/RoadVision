@@ -24,9 +24,13 @@ import type { OverallPriority, UnifiedInspectionDetail, UnifiedInspectionSummary
 import { cn } from "@/lib/utils";
 import {
   DAMAGE_CLASSES,
+  computeAreaRatioPercent,
+  computeSeverityV2Term,
   formatConfidence,
   formatTimestamp,
   getMaintenanceRecommendation,
+  getModeBadgeLabel,
+  getModeBadgeVariant,
   getPriorityBadgeVariant,
   getSeverityBadgeVariant,
 } from "@/utils/formatting";
@@ -57,6 +61,7 @@ export function SeverityPrioritization() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [severityFilter, setSeverityFilter] = useState<"all" | "local" | "cloud">("all");
+  const [sortOrder, setSortOrder] = useState<"severity" | "newest">("severity");
   const [detail, setDetail] = useState<UnifiedInspectionDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -104,10 +109,24 @@ export function SeverityPrioritization() {
   );
 
   const filteredInspections = useMemo(() => {
-    if (severityFilter === "local") return assessedLocal;
-    if (severityFilter === "cloud") return unassessedCloud;
-    return allInspections;
-  }, [allInspections, assessedLocal, unassessedCloud, severityFilter]);
+    const base =
+      severityFilter === "local"
+        ? assessedLocal
+        : severityFilter === "cloud"
+          ? unassessedCloud
+          : allInspections;
+    if (sortOrder === "newest") return base;
+    return [...base].sort((a, b) => {
+      const aAssessed = a.severity_status === "assessed_prototype";
+      const bAssessed = b.severity_status === "assessed_prototype";
+      if (aAssessed !== bAssessed) return aAssessed ? -1 : 1;
+      if (aAssessed && bAssessed) {
+        const diff = (b.priority_score ?? -1) - (a.priority_score ?? -1);
+        if (diff !== 0) return diff;
+      }
+      return b.created_at.localeCompare(a.created_at);
+    });
+  }, [allInspections, assessedLocal, unassessedCloud, severityFilter, sortOrder]);
 
   const activeIndex = useMemo(() => {
     if (filteredInspections.length === 0) return -1;
@@ -135,15 +154,28 @@ export function SeverityPrioritization() {
   }, [activeSummary]);
 
   const isCloudSelected = detail?.severity_status === "not_assessed_experimental";
-  const rawWeightedScore = useMemo(() => {
-    if (!detail || isCloudSelected) return 0;
-    const sumWC = detail.detections.reduce(
-      (acc, det) => acc + (det.priority_weight ?? 0) * det.confidence,
-      0,
-    );
-    return sumWC * 25;
+  const v2Summary = useMemo(() => {
+    if (!detail || isCloudSelected) {
+      return { raw: 0, projectedScore: 0, hasActive: false };
+    }
+    let raw = 0;
+    let hasActive = false;
+    for (const det of detail.detections) {
+      const w = det.priority_weight ?? 0;
+      if (w > 0) hasActive = true;
+      const areaFrac =
+        computeAreaRatioPercent(det.bbox_xyxy, detail.image_width, detail.image_height) / 100;
+      raw += computeSeverityV2Term(w, det.confidence, areaFrac).term;
+    }
+    const projectedScore =
+      !hasActive || raw <= 0 ? 0 : Math.min(100, Math.max(1, Math.round(100 * (1 - Math.exp(-0.22 * raw)))));
+    return { raw, projectedScore, hasActive };
   }, [detail, isCloudSelected]);
-  const isScoreCapped = !isCloudSelected && detail !== null && rawWeightedScore > 100;
+  const isLegacyV1Score =
+    Boolean(detail) &&
+    !isCloudSelected &&
+    detail?.priority_score !== null &&
+    Math.abs((detail?.priority_score ?? 0) - v2Summary.projectedScore) > 1;
   const recommendation =
     detail && !isCloudSelected
       ? getMaintenanceRecommendation(
@@ -253,9 +285,10 @@ export function SeverityPrioritization() {
               ) : (
                 filteredInspections.map((rec) => {
                   const isCloud = rec.severity_status === "not_assessed_experimental";
+                  const modeTag = getModeBadgeLabel(rec.inspection_mode);
                   const tag = isCloud
-                    ? "Cloud · Not assessed"
-                    : `Local · ${rec.priority_label ?? "None"} (${rec.priority_score ?? 0})`;
+                    ? `${modeTag} · Not assessed`
+                    : `${modeTag} · ${rec.priority_label ?? "None"} (${rec.priority_score ?? 0})`;
                   return (
                     <option key={rec.id} value={rec.id}>
                       {rec.original_filename} — {tag} — {formatTimestamp(rec.created_at)}
@@ -307,7 +340,20 @@ export function SeverityPrioritization() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="severity-sort" className="sr-only">Sort inspections</label>
+                <select
+                  id="severity-sort"
+                  value={sortOrder}
+                  onChange={(e) => {
+                    setSortOrder(e.target.value as "severity" | "newest");
+                    setSelectedId(null);
+                  }}
+                  className="h-7 rounded-md border border-input bg-background px-2 text-[11px] font-medium text-foreground focus:border-ring"
+                >
+                  <option value="severity">Highest Severity First</option>
+                  <option value="newest">Newest First</option>
+                </select>
                 <Button
                   type="button"
                   variant="outline"
@@ -448,8 +494,11 @@ export function SeverityPrioritization() {
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-sm">Overall Priority Score</CardTitle>
-                    <CardDescription className="truncate font-mono text-xs">
-                      {detail.original_filename}
+                    <CardDescription className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="truncate font-mono">{detail.original_filename}</span>
+                      <Badge variant={getModeBadgeVariant(detail.inspection_mode)} className="px-1.5 py-0 text-[10px]">
+                        {getModeBadgeLabel(detail.inspection_mode)}
+                      </Badge>
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-4">
@@ -496,13 +545,22 @@ export function SeverityPrioritization() {
                         <span>65 Med</span>
                         <span>100 High</span>
                       </div>
-                      {isScoreCapped ? (
+                      {isLegacyV1Score ? (
                         <p className="mt-2 rounded-md border border-border bg-background/60 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-                          Raw weighted score:{" "}
+                          Legacy v1 stored score ({detail.priority_score ?? 0}). Recomputed{" "}
+                          <code className="font-mono">v2_area_smooth</code> score:{" "}
                           <span className="font-mono font-medium text-foreground">
-                            {rawWeightedScore.toFixed(2)}
-                          </span>
-                          , capped at 100.
+                            {v2Summary.projectedScore}
+                          </span>{" "}
+                          (raw {v2Summary.raw.toFixed(2)}).
+                        </p>
+                      ) : v2Summary.raw > 0 ? (
+                        <p className="mt-2 rounded-md border border-border bg-background/60 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                          Raw weighted sum:{" "}
+                          <span className="font-mono font-medium text-foreground">
+                            {v2Summary.raw.toFixed(2)}
+                          </span>{" "}
+                          · <code className="font-mono">v2_area_smooth</code>
                         </p>
                       ) : null}
                     </div>
@@ -543,7 +601,7 @@ export function SeverityPrioritization() {
                   <CardHeader>
                     <CardTitle>Individual Detection Severity Breakdown</CardTitle>
                     <CardDescription>
-                      Stored local YOLOv12s severities and risk weights.
+                      Stored {detail.model_name} severities scored with <code className="font-mono text-xs">v2_area_smooth</code>.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -556,37 +614,53 @@ export function SeverityPrioritization() {
                           <TableHead>Severity</TableHead>
                           <TableHead>Weight</TableHead>
                           <TableHead>Confidence</TableHead>
-                          <TableHead>Weighted Term (w × c)</TableHead>
+                          <TableHead>Relative Area (%)</TableHead>
+                          <TableHead>Area × Conf Term</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {detail.detections.map((det, idx) => (
-                          <TableRow key={det.id}>
-                            <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                              {idx + 1}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs text-primary-text">
-                              {det.original_class_name}
-                            </TableCell>
-                            <TableCell className="font-medium text-foreground">
-                              {det.display_class_name}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={getSeverityBadgeVariant(det.severity_level ?? "None")}>
-                                {det.severity_level ?? "—"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="font-mono text-xs tabular-nums">
-                              {det.priority_weight ?? 0}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs tabular-nums">
-                              {formatConfidence(det.confidence)}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                              {((det.priority_weight ?? 0) * det.confidence).toFixed(4)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                        {detail.detections.map((det, idx) => {
+                          const areaPct = computeAreaRatioPercent(
+                            det.bbox_xyxy,
+                            detail.image_width,
+                            detail.image_height,
+                          );
+                          const v2 = computeSeverityV2Term(
+                            det.priority_weight ?? 0,
+                            det.confidence,
+                            areaPct / 100,
+                          );
+                          return (
+                            <TableRow key={det.id}>
+                              <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                                {idx + 1}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-primary-text">
+                                {det.original_class_name}
+                              </TableCell>
+                              <TableCell className="font-medium text-foreground">
+                                {det.display_class_name}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={getSeverityBadgeVariant(det.severity_level ?? "None")}>
+                                  {det.severity_level ?? "—"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="font-mono text-xs tabular-nums">
+                                {det.priority_weight ?? 0}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs tabular-nums">
+                                {formatConfidence(det.confidence)}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                                {areaPct.toFixed(2)}%
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                                {v2.term.toFixed(3)}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </CardContent>
@@ -610,18 +684,21 @@ export function SeverityPrioritization() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Local Damage Category Weights &amp; Formula</CardTitle>
+          <CardTitle>Local Damage Category Weights &amp; Formula (v2_area_smooth)</CardTitle>
           <CardDescription>
-            Applies strictly to Local YOLOv12s (<code className="font-mono text-xs">backend/app/severity.py</code>).
+            Applies strictly to Local YOLO v1 &amp; v2 (<code className="font-mono text-xs">backend/app/severity.py</code>).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           <div className="rounded-lg border border-border bg-background/60 p-4 font-mono text-xs text-foreground">
-            score = min(100, round(sum(weight × confidence) × 25))
+            <div>score = min(100, round(100 × (1 − e^(−0.22 × raw))))</div>
+            <div className="mt-1 text-muted-foreground">
+              raw = Σ(weight × conf_factor × size) · size = min(1.5, 1 + 1.2√area) · conf_factor = 0.7 + 0.3 × conf
+            </div>
             <div className="mt-2 font-sans text-muted-foreground">
               Active damage bands: <strong>0–30</strong> Low · <strong>31–65</strong> Medium ·{" "}
               <strong>66–100</strong> High · Zero detections: <strong>None</strong> · Repair only:{" "}
-              <strong>Informational</strong>
+              <strong>Informational</strong> · Works seamlessly on <code>nc=5</code> (v1) and <code>nc=4</code> (v2).
             </div>
           </div>
 

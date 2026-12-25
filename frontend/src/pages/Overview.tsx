@@ -36,6 +36,8 @@ import { cn } from "@/lib/utils";
 import {
   formatShortDate,
   formatShortFilename,
+  getModeBadgeLabel,
+  getModeBadgeVariant,
   getPriorityBadgeVariant,
 } from "@/utils/formatting";
 
@@ -101,7 +103,7 @@ function InspectionThumb({ rec }: { rec: UnifiedInspectionSummary }) {
   );
 }
 
-type ActivityFilter = "all" | "standard" | "experimental_cloud";
+type ActivityFilter = "all" | "local" | "experimental_cloud";
 
 export function Overview() {
   const { overviewSummary, loadingHistory, historyError, refreshAll } = useInspection();
@@ -110,6 +112,11 @@ export function Overview() {
   const filteredRecent = useMemo(() => {
     const items = overviewSummary?.recent_inspections ?? [];
     if (activityFilter === "all") return items;
+    if (activityFilter === "local") {
+      return items.filter(
+        (item) => item.inspection_mode === "standard" || item.inspection_mode === "local_closeup",
+      );
+    }
     return items.filter((item) => item.inspection_mode === activityFilter);
   }, [overviewSummary, activityFilter]);
 
@@ -218,7 +225,7 @@ export function Overview() {
               {(
                 [
                   { id: "all", label: "All" },
-                  { id: "standard", label: "Local" },
+                  { id: "local", label: "Local" },
                   { id: "experimental_cloud", label: "Cloud" },
                 ] as const
               ).map((tab) => (
@@ -278,8 +285,11 @@ export function Overview() {
                           </Link>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={isCloud ? "sage" : "default"}>
-                            {isCloud ? "Cloud" : "Local"}
+                          <Badge
+                            variant={getModeBadgeVariant(rec.inspection_mode)}
+                            className="px-1.5 py-0.5 text-[11px]"
+                          >
+                            {getModeBadgeLabel(rec.inspection_mode)}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums">

@@ -17,6 +17,7 @@ export default defineConfig({
           react: ["react", "react-dom", "react-router-dom"],
           motion: ["framer-motion"],
           charts: ["recharts"],
+          map: ["leaflet"],
           icons: ["@hugeicons/react", "@hugeicons/core-free-icons"],
         },
       },
