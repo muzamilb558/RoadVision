@@ -156,13 +156,24 @@ flowchart LR
 
 Detector confidence (`0–1`) measures statistical certainty, **not** damage severity. Category risk is assigned independently, scaled by relative bounding-box area $a_i \in [0, 1]$, and compressed with smooth exponential saturation so severe multi-defect scenes rank meaningfully across `[1, 100]` instead of hard-clipping early at `100`.
 
-$$\text{size}_i = \min\!\left(1.5,\; 1 + 1.2\sqrt{a_i}\right)$$
+```math
+\text{size}_i = \min\left(1.5,\; 1 + 1.2\sqrt{a_i}\right)
+```
 
-$$f_c(c_i) = 0.7 + 0.3\,c_i$$
+```math
+f_c(c_i) = 0.7 + 0.3\,c_i
+```
 
-$$R = \sum_{\substack{i \\ w_i > 0}} w_i \, f_c(c_i) \, \text{size}_i$$
+```math
+R = \sum_{\substack{i \\ w_i > 0}} w_i \, f_c(c_i) \, \text{size}_i
+```
 
-$$\text{Score} = \begin{cases} 0 & \text{if } R = 0 \\ \min\!\left(100,\; \max\!\left(1,\; \operatorname{round}\!\left(100\left(1 - e^{-0.22\,R}\right)\right)\right)\right) & \text{if } R > 0 \end{cases}$$
+```math
+\text{Score} = \begin{cases}
+0 & \text{if } R = 0 \\
+\min\left(100,\; \max\left(1,\; \text{round}\left(100\left(1 - e^{-0.22 R}\right)\right)\right)\right) & \text{if } R > 0
+\end{cases}
+```
 
 | Class Code | Damage Category | Category Severity | Weight ($w_i$) | Models |
 | :---: | :--- | :---: | :---: | :---: |
